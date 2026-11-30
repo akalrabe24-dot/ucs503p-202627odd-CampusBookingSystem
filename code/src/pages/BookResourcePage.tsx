@@ -48,7 +48,9 @@ export const BookResourcePage: React.FC = () => {
   const societies = storageService.getSocieties();
   const requestedRoom = allRooms.find(r => r.id === params.get('room'));
   const initialLocation = requestedRoom?.locationId || locations.find(l => l.id === params.get('location'))?.id || 'LT';
-  const initialRoom = requestedRoom || allRooms.find(r => r.locationId === initialLocation);
+  const initialRoom = requestedRoom && requestedRoom.status !== 'Unavailable'
+    ? requestedRoom
+    : allRooms.find(r => r.locationId === initialLocation && r.status !== 'Unavailable');
   const validTime = (value: string | null, fallback: string) => value && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : fallback;
 
   // Form State
@@ -163,7 +165,7 @@ export const BookResourcePage: React.FC = () => {
       setValidationError('Please select a campus location.');
       return false;
     }
-    if (currentStep === 4 && !selectedRoomId) {
+    if (currentStep === 4 && !availableRoomsForLocation.some(room => room.id === selectedRoomId)) {
       setValidationError('Please select a room.');
       return false;
     }
@@ -513,11 +515,8 @@ export const BookResourcePage: React.FC = () => {
                   key={loc.id}
                   onClick={() => {
                     setSelectedLocationId(loc.id);
-                    // auto pick first room of this location
-                    const matchedRooms = allRooms.filter((r) => r.locationId === loc.id);
-                    if (matchedRooms.length > 0) {
-                      setSelectedRoomId(matchedRooms[0].id);
-                    }
+                    const firstAvailable = allRooms.find(room => room.locationId === loc.id && room.status !== 'Unavailable');
+                    setSelectedRoomId(firstAvailable?.id ?? '');
                   }}
                   className={`cursor-pointer rounded-xl p-3.5 border transition-all text-left ${
                     selectedLocationId === loc.id
@@ -556,12 +555,16 @@ export const BookResourcePage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
               {availableRoomsForLocation.map((room) => {
-                const isSelected = selectedRoomId === room.id;
+                const unavailable = room.status === 'Unavailable';
+                const isSelected = !unavailable && selectedRoomId === room.id;
                 return (
-                  <div role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
+                  <div role="button" aria-disabled={unavailable} aria-pressed={isSelected} tabIndex={unavailable ? -1 : 0}
+                    onKeyDown={event => { if (!unavailable && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.currentTarget.click(); } }}
                     key={room.id}
-                    onClick={() => setSelectedRoomId(room.id)}
-                    className={`cursor-pointer rounded-2xl p-4 border transition-all text-left flex flex-col justify-between ${
+                    onClick={unavailable ? undefined : () => setSelectedRoomId(room.id)}
+                    className={`rounded-2xl p-4 border transition-all text-left flex flex-col justify-between ${
+                      unavailable ? 'cursor-not-allowed border-slate-200 opacity-70' : 'cursor-pointer'
+                    } ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50/50 shadow-xs ring-1 ring-blue-500'
                         : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
