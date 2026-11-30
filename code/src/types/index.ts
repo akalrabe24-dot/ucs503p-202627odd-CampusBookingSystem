@@ -62,6 +62,8 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  requestedLocationIds?: string[];
+  coordinatorLocationIds?: string[];
   designation?: string;
   societyId?: string;
   societyName?: string;

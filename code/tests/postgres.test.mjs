@@ -14,15 +14,15 @@ test('PostgreSQL migrations enforce the campus booking workflow', async () => {
     await db.exec(`
       create role anon; create role authenticated;
       create schema auth;
-      create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb);
+      create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb, email_confirmed_at timestamptz);
       create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     `);
-    for (const migration of ['001_campus_reserve.sql', '002_demo_inventory.sql']) {
+    for (const migration of ['001_campus_reserve.sql', '002_demo_inventory.sql', '003_block_coordinators.sql']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
     }
     for (const [index, id] of [student, other, reviewer, admin].entries()) {
-      await db.query('insert into auth.users values($1,$2,$3)', [id, `user${index}@example.test`, { name: `User ${index}`, role: 'admin' }]);
+      await db.query('insert into auth.users values($1,$2,$3,now())', [id, `user${index}@example.test`, { name: `User ${index}`, role: 'admin', requested_location_ids: id === reviewer ? ['C Block', 'not-a-block', 'C Block'] : [] }]);
     }
     await db.query("update campus_profiles set role='admin' where id=$1", [admin]);
     const callAs = (id, sql, values = []) => db.transaction(async tx => {
@@ -39,13 +39,27 @@ test('PostgreSQL migrations enforce the campus booking workflow', async () => {
     assert.deepEqual(initial.profiles, []);
     await assert.rejects(setProfile(student, student, 'admin'), /Administrator access/);
     await assert.rejects(callAs(student, "campus_save_record('location','{}')"), /Administrator access/);
-    await setProfile(admin, reviewer, 'incharge');
+    const publicBlocks = await callAs(null, 'campus_signup_locations()');
+    assert.ok(publicBlocks.some(block => block.id === 'C Block'));
+    assert.ok(publicBlocks.every(block => Object.keys(block).sort().join() === 'id,name'));
+    const candidate = await profile(reviewer);
+    assert.equal(candidate.user.role, 'student');
+    assert.deepEqual(candidate.user.requestedLocationIds, ['C Block']);
+    assert.deepEqual(candidate.user.coordinatorLocationIds, []);
+    const assign = (actor, blocks) => callAs(actor, 'campus_save_account($1,$2,null,true,$3)', [reviewer, 'incharge', blocks]);
+    await assert.rejects(assign(reviewer, ['C Block']), /Administrator access/);
+    await assert.rejects(assign(admin, ['not-a-block']), /valid blocks/);
+    await assert.rejects(assign(admin, []), /at least one block/);
+    await db.query('update auth.users set email_confirmed_at=null where id=$1', [reviewer]);
+    await assert.rejects(assign(admin, ['C Block']), /confirm their email/);
+    await db.query('update auth.users set email_confirmed_at=now() where id=$1', [reviewer]);
+    await assign(admin, ['C Block']);
     assert.equal((await profile(reviewer)).user.role, 'incharge');
     await setProfile(admin, other, 'student', false);
     await assert.rejects(profile(other), /active account/);
     await setProfile(admin, other, 'student');
 
-    const room = initial.rooms.find(r => r.status === 'Available' && r.capacity >= 2);
+    const room = initial.rooms.find(r => r.status === 'Available' && r.capacity >= 2 && r.locationId === 'C Block');
     const unavailable = initial.rooms.find(r => r.status === 'Unavailable');
     const [{ tomorrow }] = (await db.query("select ((now() at time zone 'Asia/Kolkata')::date + 1)::text as tomorrow")).rows;
     const payload = {
@@ -66,6 +80,13 @@ test('PostgreSQL migrations enforce the campus booking workflow', async () => {
     await assert.rejects(submit(student, { startTime: '20:00', endTime: '21:00' }), /Night Permission/);
     await assert.rejects(submit(student, { roomId: unavailable.id, locationId: unavailable.locationId }), /room is unavailable/);
 
+    const otherRoom = initial.rooms.find(r => r.status === 'Available' && r.capacity >= 2 && r.locationId !== 'C Block');
+    const outside = await submit(student, { roomId: otherRoom.id, locationId: otherRoom.locationId });
+    await assert.rejects(decide(reviewer, outside, 'Approved'), /assigned to this block/);
+    const scoped = await profile(reviewer);
+    assert.deepEqual(scoped.user.coordinatorLocationIds, ['C Block']);
+    assert.equal(scoped.bookings.find(item => item.id === outside.id).purpose, undefined);
+    assert.deepEqual(scoped.notifications, []);
     const booking = await submit(student);
     assert.equal(booking.submittedBy, student);
     assert.equal(booking.submittedByName, 'User 0');
@@ -84,7 +105,7 @@ test('PostgreSQL migrations enforce the campus booking workflow', async () => {
     assert.equal((await profile(reviewer)).notifications.find(n => n.id === reviewUpdate.id).read, false);
     await callAs(reviewer, 'campus_mark_read($1)', [reviewUpdate.id]);
     assert.equal((await profile(reviewer)).notifications.find(n => n.id === reviewUpdate.id).read, true);
-    await assert.rejects(decide(student, booking, 'Approved'), /permission in-charge/);
+    await assert.rejects(decide(student, booking, 'Approved'), /assigned to this block/);
     await assert.rejects(decide(other, booking, 'Cancelled'), /own bookings/);
     await assert.rejects(decide(reviewer, booking, 'Rejected'), /rejection reason/);
     await decide(reviewer, booking, 'Rejected', 'Maintenance work');
@@ -99,6 +120,12 @@ test('PostgreSQL migrations enforce the campus booking workflow', async () => {
     await decide(other, replacement, 'Cancelled');
     assert.equal((await submit(student)).status, 'Pending');
     assert.equal(adjacent.status, 'Pending');
+    await assign(admin, [otherRoom.locationId]);
+    const reassigned = await profile(reviewer);
+    assert.ok(reassigned.notifications.every(notification => notification.bookingId === outside.id));
+    assert.equal(reassigned.bookings.find(item => item.id === adjacent.id).purpose, undefined);
+    await assert.rejects(decide(reviewer, adjacent, 'Rejected', 'Out of scope'), /assigned to this block/);
+    assert.equal((await decide(reviewer, outside, 'Approved')).status, 'Approved');
   } finally {
     await db.close();
   }

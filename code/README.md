@@ -5,7 +5,7 @@ Campus Reserve is a React/Vite portal backed by Supabase Auth and PostgreSQL. Th
 ## Set up a Supabase project
 
 1. Create a Supabase project with email/password Auth enabled. Set the Auth Site URL to the deployed portal base URL and allow the local development URL when testing account confirmation.
-2. Run `supabase/migrations/001_campus_reserve.sql` and then `002_demo_inventory.sql` using the SQL Editor or a linked Supabase CLI. The second migration seeds prototype locations, rooms and societies for demonstration. Verify the inventory before using it for actual campus bookings.
+2. Run `supabase/migrations/001_campus_reserve.sql` then `002_demo_inventory.sql`, and then `003_block_coordinators.sql` using the SQL Editor or a linked Supabase CLI. The second migration seeds prototype locations, rooms and societies for demonstration. Verify the inventory before using it for actual campus bookings.
 3. Register and verify the first administrator's account through the portal or Supabase Auth. In Supabase Authentication, copy that verified user's UUID. Run the following once in the SQL Editor, substituting the verified UUID, and confirm that exactly one row is returned.
 
    ```sql
@@ -15,7 +15,7 @@ Campus Reserve is a React/Vite portal backed by Supabase Auth and PostgreSQL. Th
    returning id, email, role;
    ```
 
-4. Register and verify the permission in-charge account. Sign in as the administrator, open **Accounts**, and assign **Permission in-charge**. Registrations create student profiles, including when registration metadata contains another role.
+4. The coordinator chooses **Room coordinator** at signup, selects the blocks they coordinate, and confirms their email. In **Admin → Accounts**, select their account, change the role to **Room coordinator**, review the requested blocks, and save. Signup records the request without granting approval access. Existing in-charge accounts also need explicit block assignments after upgrading. Only coordinators assigned to a booking’s block can review it.
 5. Copy `.env.example` to `.env.local`. Enter the project URL and public publishable key (or legacy anon key). Keep privileged keys out of Vite configuration.
 6. From `code/`, run `npm ci` and `npm run dev`.
 

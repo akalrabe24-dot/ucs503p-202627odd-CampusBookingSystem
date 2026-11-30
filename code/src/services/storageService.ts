@@ -64,7 +64,7 @@ export const storageService = {
   addSociety: (society: Society) => mutate<void>('campus_save_record', { kind: 'society', payload: society }),
   updateSociety: (society: Society) => mutate<void>('campus_save_record', { kind: 'society', payload: society }),
   saveLocation: (location: CampusLocation) => mutate<void>('campus_save_record', { kind: 'location', payload: location }),
-  saveProfile: (profile: ManagedProfile) => mutate<void>('campus_set_profile', { user_id: profile.id, new_role: profile.role, society_id: profile.societyId || null, is_active: profile.active }),
+  saveProfile: (profile: ManagedProfile) => mutate<void>('campus_save_account', { account_id: profile.id, account_role: profile.role, account_society_id: profile.societyId || null, account_active: profile.active, approved_location_ids: profile.coordinatorLocationIds ?? [] }),
   addBooking: (booking: Omit<Booking, 'id' | 'submittedAt' | 'status'>) => mutate<Booking>('campus_submit_booking', { payload: booking }),
   updateBookingStatus: (id: string, status: BookingStatus, options?: { reviewerName?: string; rejectionReason?: string; approvalRemarks?: string }) =>
     mutate<Booking>('campus_decide_booking', { booking_id: id, new_status: status, reason: options?.rejectionReason || options?.approvalRemarks || '' }),

@@ -30,7 +30,7 @@ export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
   const mutation = useMutation();
   const { user } = useAuth();
 
-  const [bookings, setBookings] = useState<Booking[]>(() => storageService.getBookings());
+  const [allBookings, setBookings] = useState<Booking[]>(() => storageService.getBookings());
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [rejectingBooking, setRejectingBooking] = useState<Booking | null>(null);
 
@@ -45,7 +45,8 @@ export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateFilter, setDateFilter] = useState('');
 
-  const locations = storageService.getLocations();
+  const locations = storageService.getLocations().filter(location => user.role === 'admin' || user.coordinatorLocationIds?.includes(location.id));
+  const bookings = useMemo(() => user.role === 'admin' ? allBookings : allBookings.filter(booking => user.coordinatorLocationIds?.includes(booking.locationId)), [allBookings, user.role, user.coordinatorLocationIds]);
 
   useEffect(() => {
     const unsubscribe = subscribeToStorageChanges(() => {
@@ -131,6 +132,7 @@ export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
 
   return (
     <div className="space-y-6">
+      {user.role === 'incharge' && <p className="text-sm text-slate-600">{locations.length ? `Assigned blocks: ${locations.map(location => location.name).join(', ')}` : 'No blocks are assigned yet. Ask the campus administrator for access.'}</p>}
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

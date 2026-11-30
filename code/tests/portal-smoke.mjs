@@ -24,30 +24,56 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     let refreshed = 0;
+    let signupBlocks;
+    let decision;
     await page.route(endpoint + '/**', async route => {
       const path = new URL(route.request().url());
       const json = route.request().postDataJSON();
       const reply = (status, data) => route.fulfill({ status, json: data, headers: { 'Access-Control-Allow-Origin': '*' } });
+      if (path.pathname.endsWith('/campus_signup_locations')) return reply(200, [{ id: 'C Block', name: 'C Block' }]);
+      if (path.pathname.endsWith('/signup')) {
+        signupBlocks = json.data.requested_location_ids;
+        return reply(200, { user: { id: 'new-account' } });
+      }
       if (path.pathname.endsWith('/token')) {
         if (path.searchParams.get('grant_type') === 'refresh_token') refreshed++;
         else if (json.password !== 'valid-fixture-password') return reply(400, { msg: 'Invalid login credentials' });
         return reply(200, { access_token: 'mock-token', refresh_token: 'mock-refresh', expires_at: Math.ceil(Date.now() / 1000) + (refreshed ? 3600 : 15) });
       }
+      if (path.pathname.endsWith('/campus_decide_booking')) {
+        decision = json;
+        return reply(200, { id: 'assigned-booking', status: 'Approved' });
+      }
       if (path.pathname.endsWith('/logout')) return reply(200, {});
       if (path.pathname.endsWith('/campus_bootstrap')) {
         assert.equal(route.request().headers().authorization, 'Bearer mock-token');
         return reply(200, {
-          user: { id: role, name: 'Campus Fixture', email: role + '@example.test', role },
+          user: { id: role, name: 'Campus Fixture', email: role + '@example.test', role, coordinatorLocationIds: role === 'incharge' ? ['LT'] : [] },
           locations: [{ id: 'LT', name: 'Lecture Theatres', category: 'Lecture Complex', description: '', totalRooms: 1 }],
           rooms: [{ id: 'LT-101', name: 'Lecture Room', locationId: 'LT', capacity: 30, type: 'Classroom', facilities: [], status: 'Available' }],
           societies: [{ id: 'soc-ieee', name: 'IEEE', code: 'IEEE', category: 'Technical', memberCount: 5 }],
-          bookings: [], notifications: [], profiles: [],
+          bookings: role === 'incharge' ? [
+            { id: 'assigned-booking', locationId: 'LT', roomId: 'LT-101', roomName: 'Lecture Room', societyName: 'Assigned fixture', submittedByName: 'Fixture Student', date: '2026-12-15', startTime: '14:00', endTime: '15:00', activityType: 'Workshop / Session', permissionType: 'Morning Permission', status: decision ? 'Approved' : 'Pending', participantCount: 10 },
+            { id: 'outside-booking', roomId: 'C-101', societyName: 'Reserved', date: '2026-12-15', startTime: '14:00', endTime: '15:00', status: 'Pending', submittedBy: '' },
+          ] : [], notifications: [], profiles: [],
         });
       }
       return reply(404, { message: 'Unexpected test endpoint' });
     });
     await page.goto(app + '#/admin/dashboard');
     await page.waitForURL('**/#/login');
+    if (role === 'student') {
+      await page.getByRole('button', { name: /Create an account/ }).click();
+      await page.getByLabel('Account type').selectOption('coordinator');
+      await page.getByRole('checkbox', { name: 'C Block' }).check();
+      await page.getByLabel('Full name').fill('Coordinator Fixture');
+      await page.getByLabel('Email').fill('coordinator@example.test');
+      await page.getByLabel('Password').fill('valid-fixture-password');
+      await page.getByRole('button', { name: 'Create account', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'administrator must then approve' }).waitFor();
+      assert.deepEqual(signupBlocks, ['C Block']);
+      await page.getByRole('button', { name: /Already registered/ }).click();
+    }
     await page.getByLabel('Email').fill(role + '@example.test');
     await page.getByLabel('Password').fill('wrong-fixture-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -81,6 +107,11 @@ try {
       await page.getByRole('button', { name: 'Toggle navigation' }).click();
       await page.getByRole('link', { name: /Pending requests/ }).click();
       await page.getByRole('heading', { name: 'Ready for review.' }).waitFor();
+      assert.equal(await page.getByRole('row').filter({ hasText: 'Reserved' }).count(), 0);
+      await page.getByRole('row').filter({ hasText: 'Assigned fixture' }).getByRole('button', { name: 'Approve' }).click();
+      await page.getByRole('row').filter({ hasText: 'Assigned fixture' }).waitFor({ state: 'hidden' });
+      assert.equal(decision?.booking_id, 'assigned-booking');
+      assert.equal(decision?.new_status, 'Approved');
     }
     await page.getByRole('button', { name: /Campus Fixture/ }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
