@@ -1,3 +1,4 @@
+import { useMutation } from '../services/useMutation';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +10,7 @@ import type { Booking } from '../types';
 export const campusPhoto = 'https://s3-eu-west-1.amazonaws.com/mcculloughmulvin-media/project/_w1800/7414/Tll_Screenshot-2021-10-07-at-17.02.11.jpg';
 const formatDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 export const CampusOverview = () => {
+  const mutation = useMutation();
   const { user } = useAuth();
   const [bookings, setBookings] = useState(storageService.getBookings);
   const [selected, setSelected] = useState<Booking | null>(null);
@@ -28,6 +30,6 @@ export const CampusOverview = () => {
     <div className="overview-bottom"><section className="request-section"><div className="section-heading"><div><span className="eyebrow">02 / YOUR SCHEDULE</span><h2>On the books.</h2></div><Link className="underlined-link" to="/student/bookings">View all requests</Link></div><div className="requests-table-wrap"><table className="requests-table"><thead><tr><th>ACTIVITY / SPACE</th><th>WHEN</th><th>STATUS</th><th><span className="sr-only">Details</span></th></tr></thead><tbody>{mine.slice(0, 4).map(b => <tr key={b.id}><td><strong>{'workshopName' in b.details ? b.details.workshopName : 'eventName' in b.details ? b.details.eventName : b.activityType}</strong><span>{b.roomName} · {b.locationName}</span></td><td><strong>{formatDate(b.date)}</strong><span>{b.startTime}–{b.endTime}</span></td><td><StatusBadge status={b.status} /></td><td><button className="request-open" aria-label={`View booking ${b.id}`} onClick={() => setSelected(b)}>↗</button></td></tr>)}</tbody></table>{mine.length === 0 && <div className="empty-requests"><p>Your next gathering starts here.</p><Link className="underlined-link" to="/student/book">Make your first booking</Link></div>}</div></section>
     <aside className="campus-directory"><span className="eyebrow">03 / EXPLORE</span><h2>Across<br /><em>campus.</em></h2><p>{storageService.getLocations().length} locations. A space for every kind of gathering.</p><div className="directory-links">{[['Lecture theatres', 'LT'], ['Library Plaza', 'LP'], ['Main auditorium', 'Main Auditorium']].map(([name, id], i) => <Link key={id} to={`/availability?location=${encodeURIComponent(id)}`}><span>0{i + 1}</span><strong>{name}</strong><span aria-hidden="true">↗</span></Link>)}</div><Link className="underlined-link" to="/availability">See all spaces</Link></aside></div>
     <p className="photo-credit">Architecture photograph: <a href="https://mcculloughmulvin.com/projects/thapar-university-learning-centre" target="_blank" rel="noreferrer">McCullough Mulvin Architects</a></p>
-    <BookingDetailsModal isOpen={!!selected} booking={selected} onClose={() => setSelected(null)} canManage={false} onCancel={b => { if (window.confirm(`Cancel booking ${b.id}?`)) { storageService.updateBookingStatus(b.id, 'Cancelled', { rejectionReason: 'Cancelled by applicant student.' }); setSelected(null); } }} />
+    <BookingDetailsModal isOpen={!!selected} booking={selected} onClose={() => setSelected(null)} canManage={false} onCancel={b => void mutation.run(async () => { if (window.confirm(`Cancel booking ${b.id}?`)) { await storageService.updateBookingStatus(b.id, 'Cancelled', { rejectionReason: 'Cancelled by applicant student.' }); setSelected(null); } })} />
   </div>;
 };

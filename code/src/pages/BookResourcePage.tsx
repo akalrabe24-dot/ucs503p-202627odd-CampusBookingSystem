@@ -1,3 +1,4 @@
+import { useMutation } from '../services/useMutation';
 import React, { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { localDate } from '../design/SpaceAvailability';
@@ -32,6 +33,7 @@ import {
 import { StatusBadge } from '../components/common/StatusBadge';
 
 export const BookResourcePage: React.FC = () => {
+  const mutation = useMutation();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -46,7 +48,9 @@ export const BookResourcePage: React.FC = () => {
   const societies = storageService.getSocieties();
   const requestedRoom = allRooms.find(r => r.id === params.get('room'));
   const initialLocation = requestedRoom?.locationId || locations.find(l => l.id === params.get('location'))?.id || 'LT';
-  const initialRoom = requestedRoom || allRooms.find(r => r.locationId === initialLocation);
+  const initialRoom = requestedRoom && requestedRoom.status !== 'Unavailable'
+    ? requestedRoom
+    : allRooms.find(r => r.locationId === initialLocation && r.status !== 'Unavailable');
   const validTime = (value: string | null, fallback: string) => value && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : fallback;
 
   // Form State
@@ -161,7 +165,7 @@ export const BookResourcePage: React.FC = () => {
       setValidationError('Please select a campus location.');
       return false;
     }
-    if (currentStep === 4 && !selectedRoomId) {
+    if (currentStep === 4 && !availableRoomsForLocation.some(room => room.id === selectedRoomId)) {
       setValidationError('Please select a room.');
       return false;
     }
@@ -256,68 +260,70 @@ export const BookResourcePage: React.FC = () => {
 
   // Submission handler
   const handleSubmitBooking = () => {
-    const latestRoom = storageService.getRooms().find(room => room.id === selectedRoomId);
-    const latestAvailability = storageService.checkRoomAvailability(selectedRoomId, bookingDate, startTime, endTime);
-    if (!latestRoom || latestRoom.status === 'Unavailable' || !latestAvailability.available) {
-      setValidationError('This space is no longer available for your chosen time. Please choose another room or time slot.');
-      setCurrentStep(4);
-      return;
-    }
-    let detailsPayload: any = {};
-    let purposeText = '';
-    let participants = 0;
+    return mutation.run(async () => {
+      const latestRoom = storageService.getRooms().find(room => room.id === selectedRoomId);
+      const latestAvailability = storageService.checkRoomAvailability(selectedRoomId, bookingDate, startTime, endTime);
+      if (!latestRoom || latestRoom.status === 'Unavailable' || !latestAvailability.available) {
+        setValidationError('This space is no longer available for your chosen time. Please choose another room or time slot.');
+        setCurrentStep(4);
+        return;
+      }
+      let detailsPayload: any = {};
+      let purposeText = '';
+      let participants = 0;
 
-    if (activityType === 'Society Preparation') {
-      detailsPayload = {
-        purpose: prepPurpose,
-        memberCount: prepMemberCount,
-        additionalRequirements: prepRequirements,
-      };
-      purposeText = prepPurpose;
-      participants = prepMemberCount;
-    } else if (activityType === 'Workshop / Session') {
-      detailsPayload = {
-        workshopName,
-        speaker,
-        expectedParticipants: workshopParticipants,
-        equipmentRequired: workshopEquipment,
-        purpose: workshopPurpose,
-      };
-      purposeText = workshopPurpose;
-      participants = workshopParticipants;
-    } else {
-      detailsPayload = {
-        eventName,
-        coordinator: eventCoordinator,
-        expectedAttendance: eventAttendance,
-        setupRequirements,
-        equipmentRequired: eventEquipment,
-        additionalRequirements: eventAdditionalReq,
-      };
-      purposeText = `Event: ${eventName} - ${setupRequirements.slice(0, 80)}`;
-      participants = eventAttendance;
-    }
+      if (activityType === 'Society Preparation') {
+        detailsPayload = {
+          purpose: prepPurpose,
+          memberCount: prepMemberCount,
+          additionalRequirements: prepRequirements,
+        };
+        purposeText = prepPurpose;
+        participants = prepMemberCount;
+      } else if (activityType === 'Workshop / Session') {
+        detailsPayload = {
+          workshopName,
+          speaker,
+          expectedParticipants: workshopParticipants,
+          equipmentRequired: workshopEquipment,
+          purpose: workshopPurpose,
+        };
+        purposeText = workshopPurpose;
+        participants = workshopParticipants;
+      } else {
+        detailsPayload = {
+          eventName,
+          coordinator: eventCoordinator,
+          expectedAttendance: eventAttendance,
+          setupRequirements,
+          equipmentRequired: eventEquipment,
+          additionalRequirements: eventAdditionalReq,
+        };
+        purposeText = `Event: ${eventName} - ${setupRequirements.slice(0, 80)}`;
+        participants = eventAttendance;
+      }
 
-    const newBooking = storageService.addBooking({
-      societyId: selectedSociety.id,
-      societyName: selectedSociety.name,
-      activityType,
-      locationId: selectedLocation.id,
-      locationName: selectedLocation.name,
-      roomId: selectedRoom.id,
-      roomName: selectedRoom.name,
-      date: bookingDate,
-      startTime,
-      endTime,
-      permissionType,
-      purpose: purposeText,
-      participantCount: participants,
-      details: detailsPayload,
-      submittedBy: user.id,
-      submittedByName: user.name,
+      const newBooking = await storageService.addBooking({
+        societyId: selectedSociety.id,
+        societyName: selectedSociety.name,
+        activityType,
+        locationId: selectedLocation.id,
+        locationName: selectedLocation.name,
+        roomId: selectedRoom.id,
+        roomName: selectedRoom.name,
+        date: bookingDate,
+        startTime,
+        endTime,
+        permissionType,
+        purpose: purposeText,
+        participantCount: participants,
+        details: detailsPayload,
+        submittedBy: user.id,
+        submittedByName: user.name,
+      });
+
+      setSubmittedBooking(newBooking);
     });
-
-    setSubmittedBooking(newBooking);
   };
 
   const stepsList = [
@@ -509,11 +515,8 @@ export const BookResourcePage: React.FC = () => {
                   key={loc.id}
                   onClick={() => {
                     setSelectedLocationId(loc.id);
-                    // auto pick first room of this location
-                    const matchedRooms = allRooms.filter((r) => r.locationId === loc.id);
-                    if (matchedRooms.length > 0) {
-                      setSelectedRoomId(matchedRooms[0].id);
-                    }
+                    const firstAvailable = allRooms.find(room => room.locationId === loc.id && room.status !== 'Unavailable');
+                    setSelectedRoomId(firstAvailable?.id ?? '');
                   }}
                   className={`cursor-pointer rounded-xl p-3.5 border transition-all text-left ${
                     selectedLocationId === loc.id
@@ -552,12 +555,16 @@ export const BookResourcePage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
               {availableRoomsForLocation.map((room) => {
-                const isSelected = selectedRoomId === room.id;
+                const unavailable = room.status === 'Unavailable';
+                const isSelected = !unavailable && selectedRoomId === room.id;
                 return (
-                  <div role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
+                  <div role="button" aria-disabled={unavailable} aria-pressed={isSelected} tabIndex={unavailable ? -1 : 0}
+                    onKeyDown={event => { if (!unavailable && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.currentTarget.click(); } }}
                     key={room.id}
-                    onClick={() => setSelectedRoomId(room.id)}
-                    className={`cursor-pointer rounded-2xl p-4 border transition-all text-left flex flex-col justify-between ${
+                    onClick={unavailable ? undefined : () => setSelectedRoomId(room.id)}
+                    className={`rounded-2xl p-4 border transition-all text-left flex flex-col justify-between ${
+                      unavailable ? 'cursor-not-allowed border-slate-200 opacity-70' : 'cursor-pointer'
+                    } ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50/50 shadow-xs ring-1 ring-blue-500'
                         : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
@@ -1194,7 +1201,7 @@ export const BookResourcePage: React.FC = () => {
         ) : (
           <button
             type="button"
-            onClick={handleSubmitBooking}
+            onClick={handleSubmitBooking} disabled={mutation.busy}
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm transition-colors"
           >
             <CheckCircle2 className="h-4 w-4" />

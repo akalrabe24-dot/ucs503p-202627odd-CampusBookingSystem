@@ -1,3 +1,4 @@
+import { useMutation } from '../services/useMutation';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -14,6 +15,7 @@ import { SystemNotification } from '../types';
 import { useAuth } from '../context/AuthContext';
 
 export const NotificationsPage: React.FC = () => {
+  const mutation = useMutation();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -29,16 +31,20 @@ export const NotificationsPage: React.FC = () => {
   }, []);
 
   const handleMarkAllAsRead = () => {
-    visibleNotifications.forEach(notif => storageService.markNotificationAsRead(notif.id));
+    return mutation.run(async () => {
+      await storageService.markAllNotificationsAsRead();
+    });
   };
 
   const handleNotificationClick = (notif: SystemNotification) => {
-    storageService.markNotificationAsRead(notif.id);
-    if (user.role === 'incharge') {
-      navigate('/incharge/pending');
-    } else {
-      navigate('/student/bookings');
-    }
+    return mutation.run(async () => {
+      await storageService.markNotificationAsRead(notif.id);
+      if (user.role !== 'student') {
+        navigate('/incharge/pending');
+      } else {
+        navigate('/student/bookings');
+      }
+    });
   };
 
   const visibleNotifications = notifications.filter(notif => !notif.recipientRole || notif.recipientRole === 'all' || notif.recipientRole === user.role);
@@ -58,7 +64,7 @@ export const NotificationsPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={handleMarkAllAsRead}
+          disabled={mutation.busy} onClick={handleMarkAllAsRead}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors self-start sm:self-auto"
         >
           <Check className="h-4 w-4 text-blue-600" />
@@ -78,7 +84,7 @@ export const NotificationsPage: React.FC = () => {
             return (
               <div role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
                 key={notif.id}
-                onClick={() => handleNotificationClick(notif)}
+                aria-disabled={mutation.busy} onClick={() => handleNotificationClick(notif)}
                 className={`p-5 transition-colors cursor-pointer flex items-start gap-4 ${
                   !isRead ? 'bg-blue-50/40 hover:bg-blue-50/70' : 'hover:bg-slate-50'
                 }`}

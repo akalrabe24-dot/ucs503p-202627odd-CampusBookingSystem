@@ -1,3 +1,4 @@
+import { useMutation } from '../services/useMutation';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ShieldCheck,
@@ -26,9 +27,10 @@ interface InChargeDashboardProps {
 export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
   initialTab = 'Pending',
 }) => {
+  const mutation = useMutation();
   const { user } = useAuth();
 
-  const [bookings, setBookings] = useState<Booking[]>(() => storageService.getBookings());
+  const [allBookings, setBookings] = useState<Booking[]>(() => storageService.getBookings());
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [rejectingBooking, setRejectingBooking] = useState<Booking | null>(null);
 
@@ -43,7 +45,8 @@ export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateFilter, setDateFilter] = useState('');
 
-  const locations = storageService.getLocations();
+  const locations = storageService.getLocations().filter(location => user.role === 'admin' || user.coordinatorLocationIds?.includes(location.id));
+  const bookings = useMemo(() => user.role === 'admin' ? allBookings : allBookings.filter(booking => user.coordinatorLocationIds?.includes(booking.locationId)), [allBookings, user.role, user.coordinatorLocationIds]);
 
   useEffect(() => {
     const unsubscribe = subscribeToStorageChanges(() => {
@@ -102,29 +105,34 @@ export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
 
   // Direct Approval
   const handleApprove = (booking: Booking) => {
-    storageService.updateBookingStatus(booking.id, 'Approved', {
-      reviewerName: user.name,
-      approvalRemarks: 'Standard university space authorization granted with premises handover.',
+    return mutation.run(async () => {
+      await storageService.updateBookingStatus(booking.id, 'Approved', {
+        reviewerName: user.name,
+        approvalRemarks: 'Standard university space authorization granted with premises handover.',
+      });
+      if (selectedBooking?.id === booking.id) {
+        setSelectedBooking(null);
+      }
     });
-    if (selectedBooking?.id === booking.id) {
-      setSelectedBooking(null);
-    }
   };
 
   // Rejection Confirmation from modal
   const handleConfirmReject = (bookingId: string, reason: string) => {
-    storageService.updateBookingStatus(bookingId, 'Rejected', {
-      reviewerName: user.name,
-      rejectionReason: reason,
+    return mutation.run(async () => {
+      await storageService.updateBookingStatus(bookingId, 'Rejected', {
+        reviewerName: user.name,
+        rejectionReason: reason,
+      });
+      setRejectingBooking(null);
+      if (selectedBooking?.id === bookingId) {
+        setSelectedBooking(null);
+      }
     });
-    setRejectingBooking(null);
-    if (selectedBooking?.id === bookingId) {
-      setSelectedBooking(null);
-    }
   };
 
   return (
     <div className="space-y-6">
+      {user.role === 'incharge' && <p className="text-sm text-slate-600">{locations.length ? `Assigned blocks: ${locations.map(location => location.name).join(', ')}` : 'No blocks are assigned yet. Ask the campus administrator for access.'}</p>}
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -381,11 +389,11 @@ export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
                         </button>
 
                         {/* Direct Approval Button */}
-                        {b.status === 'Pending' && (
+                        {b.status === 'Pending' && user.role === 'incharge' && (
                           <>
                             <button
                               type="button"
-                              onClick={() => handleApprove(b)}
+                              disabled={mutation.busy} onClick={() => handleApprove(b)}
                               className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1 transition-colors"
                               title="Approve Request"
                             >
@@ -424,7 +432,7 @@ export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
           setSelectedBooking(null);
           setRejectingBooking(b);
         }}
-        canManage={true}
+        canManage={user.role === 'incharge'}
       />
 
       {/* Rejection Modal */}
@@ -432,7 +440,7 @@ export const InChargeDashboard: React.FC<InChargeDashboardProps> = ({
         isOpen={Boolean(rejectingBooking)}
         onClose={() => setRejectingBooking(null)}
         booking={rejectingBooking}
-        onConfirmReject={handleConfirmReject}
+        onConfirmReject={handleConfirmReject} busy={mutation.busy}
       />
     </div>
   );

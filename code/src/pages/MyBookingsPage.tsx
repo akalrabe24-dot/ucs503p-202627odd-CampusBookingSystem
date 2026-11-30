@@ -1,3 +1,4 @@
+import { useMutation } from '../services/useMutation';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -18,6 +19,7 @@ import { StatusBadge } from '../components/common/StatusBadge';
 import { BookingDetailsModal } from '../components/booking/BookingDetailsModal';
 
 export const MyBookingsPage: React.FC = () => {
+  const mutation = useMutation();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -73,12 +75,14 @@ export const MyBookingsPage: React.FC = () => {
   };
 
   const handleCancelBooking = (booking: Booking) => {
-    if (window.confirm(`Are you sure you want to cancel booking request ${booking.id}?`)) {
-      storageService.updateBookingStatus(booking.id, 'Cancelled', {
-        rejectionReason: 'Cancelled by applicant student.',
-      });
-      setSelectedBooking(null);
-    }
+    return mutation.run(async () => {
+      if (window.confirm(`Are you sure you want to cancel booking request ${booking.id}?`)) {
+        await storageService.updateBookingStatus(booking.id, 'Cancelled', {
+          rejectionReason: 'Cancelled by applicant student.',
+        });
+        setSelectedBooking(null);
+      }
+    });
   };
 
   return (

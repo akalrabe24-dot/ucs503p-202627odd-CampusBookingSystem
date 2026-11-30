@@ -1,16 +1,4 @@
-export type CampusLocationCode =
-  | 'LP'
-  | 'LT'
-  | 'TAN'
-  | 'B Block'
-  | 'C Block'
-  | 'D Block'
-  | 'E Block'
-  | 'F Block'
-  | 'Main Auditorium'
-  | 'GR1'
-  | 'GR2'
-  | 'CR';
+export type CampusLocationCode = string;
 
 export type ActivityType =
   | 'Society Preparation'
@@ -74,6 +62,7 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  coordinatorLocationIds?: string[];
   designation?: string;
   societyId?: string;
   societyName?: string;

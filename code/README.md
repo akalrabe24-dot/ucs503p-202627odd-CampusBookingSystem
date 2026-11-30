@@ -1,67 +1,37 @@
-# Campus Reserve — Thapar Institute
+# Campus Reserve
 
-A redesigned campus resource and booking portal. The visual direction takes inspiration from White Desert's editorial composition, with original campus-specific layouts: architectural photography, warm paper, forest-green type, terracotta accents, square controls, fine rules, and an asymmetrical overview.
+Campus Reserve is a React/Vite portal backed by Supabase Auth and PostgreSQL. The proposal specified an Express server. Supabase now issues JWTs and exposes the PostgreSQL RPCs that validate and save bookings, so the portal requires one backend.
 
-## Run locally
+## Set up a Supabase project
 
-1. Install Node.js 22.12 or newer (verified with Node 24.20).
-2. Extract the ZIP and open a terminal in `campus_resource_managment`, the folder containing `package.json`.
-3. Run:
+1. Create a Supabase project with email/password Auth enabled. Set the Auth Site URL to the deployed portal base URL and allow the local development URL when testing account confirmation.
+2. Run `supabase/migrations/001_campus_reserve.sql` then `002_demo_inventory.sql`, and then `003_block_coordinators.sql` using the SQL Editor or a linked Supabase CLI. The second migration seeds prototype locations, rooms and societies for demonstration. Verify the inventory before using it for actual campus bookings.
+3. Register and verify the first administrator's account through the portal or Supabase Auth. In Supabase Authentication, copy that verified user's UUID. Run the following once in the SQL Editor, substituting the verified UUID, and confirm that exactly one row is returned.
 
-```sh
-npm ci
-npm run dev
-```
+   ```sql
+   update public.campus_profiles
+   set role = 'admin'
+   where id = 'YOUR-VERIFIED-USER-UUID'::uuid and active
+   returning id, email, role;
+   ```
 
-4. Open the local URL printed in the terminal, normally http://localhost:5173. Keep the terminal running. Use Ctrl+C to stop.
+4. The coordinator creates a standard account and confirms their email. In **Admin → Accounts**, assign the **Room coordinator** role and one or more blocks. This is a one-time setup. The coordinator signs in and approves or rejects requests for assigned blocks from **Pending Requests**. Existing in-charge accounts need explicit block assignments after upgrading.
+5. Copy `.env.example` to `.env.local`. Enter the project URL and public publishable key (or legacy anon key). Keep privileged keys out of Vite configuration.
+6. From `code/`, run `npm ci` and `npm run dev`.
 
-If PowerShell blocks `npm.ps1`, use `npm.cmd ci` and `npm.cmd run dev` instead.
+Booking hours are 08:00–22:00 IST. Requests ending after 20:00 require Night Permission. These are project rules pending campus confirmation. Pending and approved requests block overlapping slots. The applicant or an administrator can cancel before the start time. The portal refreshes signed-in data every 15 seconds and after a write.
 
-Do not double-click `index.html` or serve the source with Live Server. Vite transforms the TypeScript and resolves its dependencies. The entry sequence is `index.html` → `src/main.tsx` → `src/App.tsx`.
+## Tests
 
-## Build and check
+Run from `code/`:
 
-```sh
-npm run build
-npm run test:smoke
-npm run preview
-```
+- `npm run build` checks TypeScript and builds the production bundle.
+- `npm run test:unit` covers the REST client's credential rejection, refresh, expiry and logout using mocked HTTP responses.
+- `npm run test:db` executes both migrations and the booking workflow in embedded PostgreSQL. It uses a minimal stand-in for Supabase Auth's database identity.
+- `npx playwright install chromium` followed by `npm run test:smoke` checks the desktop and mobile portal in Chromium with mocked Supabase HTTP responses. On Windows, setting `PLAYWRIGHT_CHANNEL=msedge` uses an installed Edge.
 
-The production build is in `dist/`, also included in this archive. Preview normally opens at http://localhost:4173. If publishing the built folder elsewhere, configure the host to return `index.html` for application routes.
+A separate test on native PostgreSQL with two independent connections verified that simultaneous overlapping requests produce exactly one booking. Hosted Supabase authentication and the published site still require a live project and deployment to verify.
 
-## What's included
+## GitHub Pages
 
-- Editorial campus overview, society-specific booking totals, recent requests and campus directory links.
-- Responsive horizontal navigation, mobile menu, account switching and notification panel.
-- Redesigned sign-in screen with the existing demo personas.
-- Availability schedule with location, room and date filters. Selecting an hourly slot carries the room, date and time into the booking form.
-- Eight-step reservation form, contextual activity details, conflict checks, night-permission validation, request review and confirmation.
-- Existing booking search, status filters, cancellation and booking details.
-- In-charge approval/rejection flows and admin room/society management, with navigation synchronized to the relevant section.
-- Keyboard-operable selection controls, visible focus styles, reduced-motion support and native dialogs with Escape handling and focus management.
-
-New design files are in `src/design/`. Shared metrics, status indicators and dialogs are in `src/components/common/`. Existing business screens and booking logic remain in `src/pages/` and `src/services/`.
-
-## Demo access and data
-
-This is a frontend prototype, not a production authentication system. The root route opens the student demo by default. Open `/login` or the account menu to switch between student, permission in-charge and campus admin. Passwords are not verified.
-
-Bookings, rooms, societies and notifications use browser localStorage. There is no backend, database service or `.env` configuration to install. The demo does not synchronize data across browsers or devices. Existing browser data is preserved.
-
-## Stack
-
-React 19, TypeScript 6, Vite 8, React Router 7, Tailwind CSS 4, and Lucide React. The original package dependencies and lockfile are preserved; `npm ci` installs the required versions.
-
-## Image source
-
-The Thapar Learning Laboratory photograph is served from the architect's site and requires internet access:
-
-- https://mcculloughmulvin.com/projects/thapar-university-learning-centre
-
-The photograph is credited in the interface and is not bundled in this archive. No open redistribution license was identified. A typographic fallback appears if the image cannot load. White Desert's text, photographs and implementation were not copied into the portal.
-
-## Verification
-
-The production build passed. All 32 smoke checks passed, covering rendering of the eight main screens, availability links, admin routing, unavailable rooms, booking conflict boundaries, approval/rejection/cancellation and notification state. The tests use isolated in-memory storage and do not alter browser data.
-
-Automated browser visual and interaction testing could not run because a saved browser-access preference blocked the local preview. The responsive layouts are implemented, but a full visual review remains advisable.
+In GitHub Actions repository variables, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the matching public configuration. The existing Pages workflow builds and publishes from `master`. The portal uses hash routes so opening or reloading a link such as `/ucs503p-202627odd-CampusBookingSystem/#/availability` loads the same application entry point.

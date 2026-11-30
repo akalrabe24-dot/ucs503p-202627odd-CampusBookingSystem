@@ -5,6 +5,7 @@ import { Modal } from '../common/Modal';
 
 interface RejectionModalProps {
   isOpen: boolean;
+  busy: boolean;
   onClose: () => void;
   booking: Booking | null;
   onConfirmReject: (bookingId: string, reason: string) => void;
@@ -12,6 +13,7 @@ interface RejectionModalProps {
 
 export const RejectionModal: React.FC<RejectionModalProps> = ({
   isOpen,
+  busy,
   onClose,
   booking,
   onConfirmReject,
@@ -28,9 +30,7 @@ export const RejectionModal: React.FC<RejectionModalProps> = ({
       return;
     }
     onConfirmReject(booking.id, reason.trim());
-    setReason('');
-    setError('');
-    onClose();
+
   };
 
   const presetReasons = [
@@ -108,7 +108,7 @@ export const RejectionModal: React.FC<RejectionModalProps> = ({
             Cancel
           </button>
           <button
-            type="submit"
+            type="submit" disabled={busy}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors"
           >
             <Send className="h-4 w-4" />
