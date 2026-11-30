@@ -22,7 +22,7 @@ test('PostgreSQL migrations enforce the campus booking workflow', async () => {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
     }
     for (const [index, id] of [student, other, reviewer, admin].entries()) {
-      await db.query('insert into auth.users values($1,$2,$3,now())', [id, `user${index}@example.test`, { name: `User ${index}`, role: 'admin', requested_location_ids: id === reviewer ? ['C Block', 'not-a-block', 'C Block'] : [] }]);
+      await db.query('insert into auth.users values($1,$2,$3,now())', [id, `user${index}@example.test`, { name: `User ${index}`, role: 'admin' }]);
     }
     await db.query("update campus_profiles set role='admin' where id=$1", [admin]);
     const callAs = (id, sql, values = []) => db.transaction(async tx => {
@@ -39,12 +39,8 @@ test('PostgreSQL migrations enforce the campus booking workflow', async () => {
     assert.deepEqual(initial.profiles, []);
     await assert.rejects(setProfile(student, student, 'admin'), /Administrator access/);
     await assert.rejects(callAs(student, "campus_save_record('location','{}')"), /Administrator access/);
-    const publicBlocks = await callAs(null, 'campus_signup_locations()');
-    assert.ok(publicBlocks.some(block => block.id === 'C Block'));
-    assert.ok(publicBlocks.every(block => Object.keys(block).sort().join() === 'id,name'));
     const candidate = await profile(reviewer);
     assert.equal(candidate.user.role, 'student');
-    assert.deepEqual(candidate.user.requestedLocationIds, ['C Block']);
     assert.deepEqual(candidate.user.coordinatorLocationIds, []);
     const assign = (actor, blocks) => callAs(actor, 'campus_save_account($1,$2,null,true,$3)', [reviewer, 'incharge', blocks]);
     await assert.rejects(assign(reviewer, ['C Block']), /Administrator access/);

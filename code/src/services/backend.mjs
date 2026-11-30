@@ -47,8 +47,8 @@ export function createBackend({ url, key, fetcher = fetch, storage = sessionStor
       const data = await request('/auth/v1/token?grant_type=password', { authenticated: false, body: { email: email.trim(), password } });
       save({ ...data, expires_at: data.expires_at || Math.floor(Date.now() / 1000) + data.expires_in });
     },
-    async signUp(email, password, name, requestedLocationIds = []) {
-      const data = await request('/auth/v1/signup', { authenticated: false, body: { email: email.trim(), password, data: { name, ...(requestedLocationIds.length ? { requested_location_ids: requestedLocationIds } : {}) } } });
+    async signUp(email, password, name) {
+      const data = await request('/auth/v1/signup', { authenticated: false, body: { email: email.trim(), password, data: { name } } });
       if (data?.access_token) save({ ...data, expires_at: data.expires_at || Math.floor(Date.now() / 1000) + data.expires_in });
       return !!data?.access_token;
     },
@@ -56,7 +56,6 @@ export function createBackend({ url, key, fetcher = fetch, storage = sessionStor
       try { if (session?.access_token) await request('/auth/v1/logout', { body: {} }); }
       finally { save(null); }
     },
-    signupLocations: () => request('/rest/v1/rpc/campus_signup_locations', { authenticated: false, body: {} }),
     rpc: (name, body = {}) => request(`/rest/v1/rpc/${name}`, { body }),
   };
 }

@@ -1,44 +1,26 @@
 begin;
 
 alter table public.campus_profiles
-  add column requested_location_ids text[] not null default '{}',
   add column coordinator_location_ids text[] not null default '{}';
-
--- Anonymous registration only needs location identifiers and display names.
-create function public.campus_signup_locations() returns jsonb
-language sql stable security definer set search_path='' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',data->>'name') order by data->>'name'),'[]'::jsonb)
-  from public.campus_locations;
-$$;
 
 create function campus_private.can_review_location(actor public.campus_profiles, location_id text) returns boolean
 language sql stable set search_path='' as $$
   select coalesce((actor).role='incharge' and (actor).active and location_id=any((actor).coordinator_location_ids),false);
 $$;
 
-create or replace function campus_private.new_user() returns trigger language plpgsql security definer set search_path='' as $$
-begin
- insert into public.campus_profiles(id,name,email,requested_location_ids)
- values(new.id,coalesce(nullif(left(new.raw_user_meta_data->>'name',120),''),split_part(new.email,'@',1)),coalesce(new.email,''),case
-   when jsonb_typeof(new.raw_user_meta_data->'requested_location_ids')='array' then
-     array(select l.id from public.campus_locations l where new.raw_user_meta_data->'requested_location_ids' ? l.id order by l.id)
-   else '{}'::text[] end);
- return new;
-end $$;
-
 create or replace function public.campus_bootstrap() returns jsonb language plpgsql security definer set search_path='' as $$
 declare p public.campus_profiles; result jsonb;
 begin
  p:=campus_private.actor();
  select jsonb_build_object(
- 'user', jsonb_build_object('id',p.id,'name',p.name,'email',p.email,'role',p.role,'coordinatorLocationIds',p.coordinator_location_ids,'requestedLocationIds',p.requested_location_ids,'societyId',p.society_id,'societyName',(select data->>'name' from public.campus_societies where id=p.society_id)),
+ 'user', jsonb_build_object('id',p.id,'name',p.name,'email',p.email,'role',p.role,'coordinatorLocationIds',p.coordinator_location_ids,'societyId',p.society_id,'societyName',(select data->>'name' from public.campus_societies where id=p.society_id)),
  'locations',coalesce((select jsonb_agg(data || jsonb_build_object('totalRooms', (select count(*) from public.campus_rooms where location_id = l.id)) order by id) from public.campus_locations l),'[]'::jsonb),
  'rooms',coalesce((select jsonb_agg(data order by id) from public.campus_rooms),'[]'::jsonb),
  'societies',coalesce((select jsonb_agg(data order by id) from public.campus_societies),'[]'::jsonb),
  'bookings',coalesce((select jsonb_agg(case when (p.role='admin' or campus_private.can_review_location(p,data->>'locationId')) or applicant_id=p.id or (p.role='student' and society_id=p.society_id) then data
  else jsonb_build_object('id',id,'roomId',room_id,'societyName','Reserved','date',booking_date,'startTime',to_char(start_time,'HH24:MI'),'endTime',to_char(end_time,'HH24:MI'),'status',status,'details','{}'::jsonb,'submittedBy','') end order by created_at desc) from public.campus_bookings where (p.role='admin' or campus_private.can_review_location(p,data->>'locationId')) or applicant_id=p.id or (p.role='student' and society_id=p.society_id) or status in ('Pending','Approved')),'[]'::jsonb),
  'notifications',coalesce((select jsonb_agg(data || jsonb_build_object('id',id,'read',read,'timestamp',to_char(created_at at time zone 'Asia/Kolkata','DD Mon YYYY HH24:MI')) order by created_at desc) from public.campus_notifications where recipient_id=p.id and (p.role<>'incharge' or exists (select 1 from public.campus_bookings b where b.id::text=campus_notifications.data->>'bookingId' and campus_private.can_review_location(p,b.data->>'locationId')))),'[]'::jsonb),
- 'profiles',case when p.role='admin' then coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name,'email',email,'role',role,'societyId',society_id,'active',active,'coordinatorLocationIds',coordinator_location_ids,'requestedLocationIds',requested_location_ids) order by name) from public.campus_profiles),'[]'::jsonb) else '[]'::jsonb end
+ 'profiles',case when p.role='admin' then coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name,'email',email,'role',role,'societyId',society_id,'active',active,'coordinatorLocationIds',coordinator_location_ids) order by name) from public.campus_profiles),'[]'::jsonb) else '[]'::jsonb end
  ) into result;
  return result;
 end $$;
@@ -147,9 +129,8 @@ begin
     locations:='{}';
   end if;
   perform public.campus_set_profile(account_id,account_role,account_society_id,account_active);
-  update public.campus_profiles set coordinator_location_ids=locations,
-    requested_location_ids=case when account_role='incharge' then '{}'::text[] else requested_location_ids end
-  where id=account_id and (coordinator_location_ids is distinct from locations or (account_role='incharge' and cardinality(requested_location_ids)>0));
+  update public.campus_profiles set coordinator_location_ids=locations
+  where id=account_id and coordinator_location_ids is distinct from locations;
   get diagnostics changed=row_count;
   if changed>0 then
     insert into public.campus_audit(actor_id,action,record_id,detail)
@@ -158,8 +139,7 @@ begin
 end $$;
 
 revoke all on function campus_private.can_review_location(public.campus_profiles,text) from public,anon,authenticated;
-revoke all on function public.campus_signup_locations(),public.campus_save_account(uuid,text,text,boolean,text[]) from public,anon,authenticated;
-grant execute on function public.campus_signup_locations() to anon,authenticated;
+revoke all on function public.campus_save_account(uuid,text,text,boolean,text[]) from public,anon,authenticated;
 grant execute on function public.campus_save_account(uuid,text,text,boolean,text[]) to authenticated;
 notify pgrst, 'reload schema';
 commit;

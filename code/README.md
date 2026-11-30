@@ -15,7 +15,7 @@ Campus Reserve is a React/Vite portal backed by Supabase Auth and PostgreSQL. Th
    returning id, email, role;
    ```
 
-4. The coordinator chooses **Room coordinator** at signup, selects the blocks they coordinate, and confirms their email. In **Admin → Accounts**, select their account, change the role to **Room coordinator**, review the requested blocks, and save. Signup records the request without granting approval access. Existing in-charge accounts also need explicit block assignments after upgrading. Only coordinators assigned to a booking’s block can review it.
+4. The coordinator creates a standard account and confirms their email. In **Admin → Accounts**, assign the **Room coordinator** role and one or more blocks. This is a one-time setup. The coordinator signs in and approves or rejects requests for assigned blocks from **Pending Requests**. Existing in-charge accounts need explicit block assignments after upgrading.
 5. Copy `.env.example` to `.env.local`. Enter the project URL and public publishable key (or legacy anon key). Keep privileged keys out of Vite configuration.
 6. From `code/`, run `npm ci` and `npm run dev`.
 

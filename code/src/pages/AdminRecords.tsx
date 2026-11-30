@@ -52,17 +52,16 @@ export function AccountAdministration() {
     {saved && <p role="status" className="text-green-800">{saved}</p>}
     <label htmlFor="managed-account">Choose an account</label><select id="managed-account" className={field} value={profile?.id ?? ''} onChange={event => { setSaved(''); setProfile(profiles.find(account => account.id === event.target.value)); }}>
       <option value="">Select a registered account</option>
-      {profiles.map(account => <option key={account.id} value={account.id}>{account.name} ({account.email}){account.requestedLocationIds?.length ? ' — block access requested' : ''}</option>)}
+      {profiles.map(account => <option key={account.id} value={account.id}>{account.name} ({account.email})</option>)}
     </select>
     {profile && <form onSubmit={save}>
       <label htmlFor="managed-role">Role</label><select id="managed-role" className={field} value={profile.role} onChange={event => {
         const role = event.target.value as UserRole;
-        const chosen = profile.coordinatorLocationIds?.length ? profile.coordinatorLocationIds : profile.requestedLocationIds;
+        const chosen = profile.coordinatorLocationIds;
         setProfile({ ...profile, role, coordinatorLocationIds: role === 'incharge' ? chosen : [] });
       }}>
         <option value="student">Student</option><option value="incharge">Room coordinator</option><option value="admin">Administrator</option>
       </select>
-      {!!profile.requestedLocationIds?.length && <p className="mb-3">Requested blocks: {storageService.getLocations().filter(location => profile.requestedLocationIds?.includes(location.id)).map(location => location.name).join(', ')}</p>}
       {profile.role === 'incharge' && <fieldset className="mb-4">
         <legend>Blocks this coordinator can review</legend>
         {storageService.getLocations().map(location => <label key={location.id} className="block">
@@ -77,7 +76,7 @@ export function AccountAdministration() {
         {storageService.getSocieties().map(society => <option key={society.id} value={society.id}>{society.name}</option>)}
       </select></label>
       <label className="block mb-3"><input type="checkbox" checked={profile.active} onChange={event => setProfile({ ...profile, active: event.target.checked })} /> Active account</label>
-      <button type="submit" className="button-primary" disabled={mutation.busy || (profile.role === 'incharge' && !profile.coordinatorLocationIds?.length)}>{mutation.busy ? 'Saving…' : profile.role === 'incharge' && profile.requestedLocationIds?.length ? 'Approve block access' : 'Save account'}</button>
+      <button type="submit" className="button-primary" disabled={mutation.busy || (profile.role === 'incharge' && !profile.coordinatorLocationIds?.length)}>{mutation.busy ? 'Saving…' : 'Save account'}</button>
     </form>}
   </section>;
 }

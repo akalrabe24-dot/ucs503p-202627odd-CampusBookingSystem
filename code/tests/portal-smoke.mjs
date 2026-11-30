@@ -24,17 +24,11 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     let refreshed = 0;
-    let signupBlocks;
     let decision;
     await page.route(endpoint + '/**', async route => {
       const path = new URL(route.request().url());
       const json = route.request().postDataJSON();
       const reply = (status, data) => route.fulfill({ status, json: data, headers: { 'Access-Control-Allow-Origin': '*' } });
-      if (path.pathname.endsWith('/campus_signup_locations')) return reply(200, [{ id: 'C Block', name: 'C Block' }]);
-      if (path.pathname.endsWith('/signup')) {
-        signupBlocks = json.data.requested_location_ids;
-        return reply(200, { user: { id: 'new-account' } });
-      }
       if (path.pathname.endsWith('/token')) {
         if (path.searchParams.get('grant_type') === 'refresh_token') refreshed++;
         else if (json.password !== 'valid-fixture-password') return reply(400, { msg: 'Invalid login credentials' });
@@ -62,18 +56,6 @@ try {
     });
     await page.goto(app + '#/admin/dashboard');
     await page.waitForURL('**/#/login');
-    if (role === 'student') {
-      await page.getByRole('button', { name: /Create an account/ }).click();
-      await page.getByLabel('Account type').selectOption('coordinator');
-      await page.getByRole('checkbox', { name: 'C Block' }).check();
-      await page.getByLabel('Full name').fill('Coordinator Fixture');
-      await page.getByLabel('Email').fill('coordinator@example.test');
-      await page.getByLabel('Password').fill('valid-fixture-password');
-      await page.getByRole('button', { name: 'Create account', exact: true }).click();
-      await page.getByRole('status').filter({ hasText: 'administrator must then approve' }).waitFor();
-      assert.deepEqual(signupBlocks, ['C Block']);
-      await page.getByRole('button', { name: /Already registered/ }).click();
-    }
     await page.getByLabel('Email').fill(role + '@example.test');
     await page.getByLabel('Password').fill('wrong-fixture-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();

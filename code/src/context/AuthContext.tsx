@@ -9,7 +9,7 @@ interface AuthContextType {
   loading: boolean;
   error: string;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, name: string, requestedLocationIds?: string[]) => Promise<boolean>;
+  signUp: (email: string, password: string, name: string) => Promise<boolean>;
   logout: () => Promise<void>;
 }
 const emptyUser: User = { id: '', name: '', email: '', role: 'student' };
@@ -62,9 +62,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(await storageService.refresh());
     } catch (cause) { backend.clearSession(); storageService.clear(); setUser(emptyUser); throw cause; }
   };
-  const signUp = async (email: string, password: string, name: string, requestedLocationIds?: string[]) => {
+  const signUp = async (email: string, password: string, name: string) => {
     if (!backend) throw new Error(configurationMessage);
-    const signedIn = await backend.signUp(email, password, name, requestedLocationIds);
+    const signedIn = await backend.signUp(email, password, name);
     if (signedIn) {
       try { setUser(await storageService.refresh()); }
       catch (error) { backend.clearSession(); storageService.clear(); throw error; }
