@@ -46,6 +46,6 @@ export const PortalLayout = () => {
     </header>
     <div className={`navigation-bar ${menuOpen ? 'is-open' : ''}`}><nav aria-label="Main navigation">{links.map(([label, path], i) => <NavLink key={path} to={path} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}><span className="nav-number">0{i + 1}</span>{label}</NavLink>)}</nav>{user.role === 'student' && <NavLink className="nav-reserve" to="/student/book">New booking <span aria-hidden="true">↗</span></NavLink>}</div>
     <main id="main-content" tabIndex={-1} className={`portal-main ${pathname === '/student/dashboard' ? 'home-route' : 'legacy-route'}`}>{error && <div role="alert" className="p-3 bg-rose-50 text-rose-900">{error} <button onClick={() => setError('')}>Dismiss</button></div>}{mutation.busy && <p role="status">Saving changes…</p>}<Outlet /></main>
-    <footer className="portal-footer"><span>Campus Reserve</span><span>Thapar Institute · Patiala</span><Link to="/documentation" className="underlined-link">Project documentation</Link></footer>
+    <footer className="portal-footer"><span>Campus Reserve</span><span>Thapar Institute · Patiala</span><a href={import.meta.env.BASE_URL + 'project.html#documentation'} className="underlined-link">Project documentation</a></footer>
   </div>;
 };

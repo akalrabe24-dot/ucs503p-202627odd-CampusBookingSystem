@@ -1,7 +1,7 @@
-import { HashRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalLayout } from './design/PortalLayout';
-import { ProjectDocumentation } from './design/ProjectDocumentation';
+import { useEffect } from 'react';
 import { ServiceSignIn } from './design/ServiceSignIn';
 import { CampusOverview } from './design/CampusOverview';
 import { BookResourcePage } from './pages/BookResourcePage';
@@ -12,6 +12,13 @@ import { AdminDashboard } from './pages/AdminDashboard';
 import { SpaceAvailability } from './design/SpaceAvailability';
 import { NotificationsPage } from './pages/NotificationsPage';
 import type { UserRole } from './types';
+
+function ProjectRedirect() {
+  const { hash } = useLocation();
+  const href = import.meta.env.BASE_URL + 'project.html' + hash;
+  useEffect(() => { window.location.replace(href); }, [href]);
+  return <a href={href}>Open the Campus Reserve project page</a>;
+}
 
 function Home() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -30,7 +37,7 @@ function RequireRole({ roles }: { roles?: UserRole[] }) {
 
 export function App() {
   return <AuthProvider><HashRouter><Routes>
-    <Route path="/documentation" element={<ProjectDocumentation />} />
+    <Route path="/documentation" element={<ProjectRedirect />} />
     <Route path="/login" element={<ServiceSignIn />} />
     <Route element={<RequireRole />}>
       <Route element={<PortalLayout />}>

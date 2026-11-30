@@ -5,7 +5,7 @@ This repository contains the project work for the **UCS503P Project (2026–27 O
 The project focuses on developing a web-based **Campus Resource and Booking Management System** for managing campus rooms and other bookable resources used for **society preparation, workshops/sessions, and events**.
 The system covers campus locations such as **LP, LT, TAN, B Block, C Block, D Block, E Block, F Block, Main Auditorium, GR1, GR2, and CR**.
 
-[Open the booking portal](https://akalrabe24-dot.github.io/ucs503p-202627odd-CampusBookingSystem/) · [Project report and diagrams](docs/)
+[Open the booking portal](https://akalrabe24-dot.github.io/ucs503p-202627odd-CampusBookingSystem/) · [Project website](https://akalrabe24-dot.github.io/ucs503p-202627odd-CampusBookingSystem/project.html) · [Project report and diagrams](docs/)
 
 ## Project Structure
 
