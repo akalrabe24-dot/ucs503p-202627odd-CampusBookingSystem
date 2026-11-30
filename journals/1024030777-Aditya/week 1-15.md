@@ -1,4 +1,4 @@
-Week 1 — Project PPT
+# Week 1 — Project PPT
 
 Worked on the system workflow and technical aspects of the presentation. I helped explain how users would select resources, check availability and submit booking requests. I also helped with the final formatting and compilation of the PPT.
 
