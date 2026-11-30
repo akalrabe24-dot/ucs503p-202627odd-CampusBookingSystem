@@ -1,0 +1,446 @@
+\documentclass[12pt]{article}
+
+% Packages
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{array}
+
+% Table formatting
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+
+\begin{document}
+
+% ================= TITLE PAGE =================
+
+\begin{titlepage}
+    \centering
+
+    \vspace*{1.2cm}
+    \includegraphics[width=5cm]{thapar logo.jpg}\par
+
+    \vspace{2cm}
+
+    {\large\bfseries RESEARCH / PROJECT PROPOSAL\par}
+
+    \vspace{0.8cm}
+
+    {\Huge\bfseries Campus Resource and Booking Management\par}
+    \vspace{0.2cm}
+    {\Huge\bfseries System\par}
+
+    \vspace{0.6cm}
+
+    {\Large Software Engineering --- UCS503\par}
+
+    \vspace{2.5cm}
+
+    \begin{tabular}{p{5cm}p{4cm}}
+        \textbf{Team Members} & \textbf{Roll Number} \\[0.4cm]
+        Aayati Kalra & 1024030783 \\
+        Rishita Jain & 1024030782 \\
+        Aditya Bhardwaj & 1024030777 \\
+    \end{tabular}
+
+    \vfill
+
+    \begin{flushleft}
+        \hspace{3.5cm}\textit{Submission Date: 1 December 2026}
+
+        \vspace{0.5cm}
+
+        \hspace{3.5cm}\textit{Faculty Supervisor: Jeelani Asif}
+    \end{flushleft}
+
+\end{titlepage}
+
+% ================= ABSTRACT =================
+
+\pagenumbering{roman}
+
+\section*{Abstract}
+
+University societies and student groups need dependable access to rooms and other campus spaces for preparation sessions, workshops and events. When requests are handled through scattered messages and manual records, applicants may not know which spaces are available, permission in-charges have limited visibility into pending work, and overlapping requests can be difficult to catch. This project develops a web-based Campus Resource and Booking Management System that brings these steps into a single interface.
+
+The prototype provides campus and room discovery, an eight-step booking request, date and time selection, morning or night permission handling, overlap validation, request status tracking, in-charge approval or rejection, notifications, and administrative room and society management. The application is implemented with React, TypeScript and Vite. Its demo data is stored in browser localStorage; the repository explicitly describes the application as a frontend prototype without a server or database. This report presents the problem, design, implementation, evaluation evidence available in the repository, current limitations and next steps. The eight diagrams supplied in the project documentation are reproduced in this report bundle.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\clearpage
+\pagenumbering{arabic}
+
+% ================= INTRODUCTION =================
+
+\section{Introduction}
+
+\subsection{Background and Context}
+
+Campus facilities support a wide range of academic and student-led activities. Societies may need rooms for practice or preparation, while workshops and events can require larger spaces and specific equipment. The campus contains multiple locations, including LP, LT, TAN, B, C, D, E and F Blocks, Main Auditorium, GR1, GR2 and CR. Applicants need a clear way to find a suitable place and submit a complete request; staff responsible for permissions need an organized way to review and respond.
+
+The project addresses this coordination problem with a shared booking interface. It models locations, rooms, societies, users, bookings and notifications, and makes the request lifecycle visible to student, in-charge and administrator roles. The proposal treats a booking as an application for permission rather than an automatic calendar reservation: the designated in-charge reviews the stated purpose and decides whether the request is appropriate.
+
+\subsection{Problem Statement}
+
+Without a centralized workflow, room requests and their approvals can be spread across informal communication. A booking request carries linked decisions about the society, activity, location, resource, schedule, permission category and reason. Separating these details across messages makes it difficult for requesters to understand availability and for an approver to review the request with enough context. This creates several practical difficulties:
+
+\begin{itemize}
+    \item Applicants may have to search manually for a room that fits the activity, date and time.
+    \item Two requests may target the same room and overlapping time periods.
+    \item Permission requests, particularly those requiring night access, need clear handling.
+    \item Applicants and reviewers need to see whether a request is pending, approved, rejected or cancelled.
+    \item Room and society information needs to be maintained consistently.
+    \item The approver needs to assess the request's stated reason before confirmation, while the requester needs to track that decision.
+\end{itemize}
+
+\subsection{Project Objectives}
+
+The project objectives are to:
+
+\begin{enumerate}
+    \item Provide a central interface for browsing campus locations and rooms.
+    \item Collect booking requests with society, activity, location, room, schedule and activity-specific details.
+    \item Check for conflicting requests on a room and time slot before submission.
+    \item Represent morning and night permission requirements in the booking workflow, with the timing boundary confirmed by the responsible campus staff.
+    \item Support review, approval, rejection and cancellation, with status feedback to applicants.
+    \item Give administrators tools to manage room and society records.
+\end{enumerate}
+
+\subsection{Scope of this Report}
+
+This report documents both the proposal and the implementation represented in the linked repository: the React and TypeScript user interface, its booking and review workflows, local demo data, the supplied design diagrams, and the setup instructions and checks recorded by the team. It follows the project lifecycle from the campus space coordination problem through requirements, system design, implementation, evaluation and deployment considerations. The proposal's research question asks how room/resource selection, availability, permission requests and approval can be managed in one workflow, and whether clearer status information can help reduce conflicting requests. The current prototype demonstrates the workflow; it does not yet provide user-study evidence that it improves campus outcomes.
+
+The report distinguishes implemented prototype behavior from design intent. The supplied diagrams describe the system at a conceptual level and may include components that are not present in the current code. The working application is a client-side prototype: user personas are demonstrations, passwords are not verified, records stay in the current browser's localStorage, and there is no backend API or shared database. The evaluation is limited to functional checks described by the repository; no user pilot, performance measurements or operational deployment results are claimed. These boundaries are included so that the report gives a clear account of both the work completed and the additional work required before campus-wide use.
+
+\clearpage
+
+% ================= SYSTEM DESIGN =================
+
+\section{System Design}
+
+\subsection{Architecture}
+
+The current implementation is a client-side single-page application. React components render the user interface, TypeScript types describe core entities, and a storage service reads and writes demo records in localStorage. React Router connects the login, student, in-charge, administrator, availability, booking and notifications screens. The architecture drawing supplied with the project is included as Figure~\ref{fig:deployment}; it represents the intended deployment view, while the repository's README documents that no backend or database service is currently installed.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.24\textheight,keepaspectratio]{deployment_diagram.png}
+    \caption{Deployment diagram supplied in the project documentation.}
+    \label{fig:deployment}
+\end{figure}
+
+The data flow diagram (Figure~\ref{fig:dfd}) describes the movement of request and review information through the system at a conceptual level.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.31\textheight,keepaspectratio,trim=2in 4in 2in 4in,clip,page=1]{data_flow_diagram.pdf}
+    \caption{Data flow diagram supplied in the project documentation.}
+    \label{fig:dfd}
+\end{figure}
+
+\clearpage
+
+\subsection{Technology Stack}
+
+\begin{table}[H]
+    \centering
+    \caption{Technology stack observed in the repository.}
+    \label{tab:stack}
+    \small
+    \begin{tabularx}{\textwidth}{L{0.27\textwidth}Y}
+        \toprule
+        Layer & Technology / responsibility\\
+        \midrule
+        UI and application & React 19, TypeScript 6 and Vite 8\\
+        Routing & React Router 7\\
+        Styling & Tailwind CSS 4 with project CSS\\
+        Icons & Lucide React\\
+        State and persistence & React state/context and browser localStorage\\
+        Build and checks & TypeScript compiler, Vite, Oxlint and a Node-based smoke-check script\\
+        Hosting metadata & The package metadata names a GitHub Pages homepage; availability of a live deployment is not asserted here.\\
+        \bottomrule
+    \end{tabularx}
+    \normalsize
+\end{table}
+
+\subsection{Data Model}
+
+The proposal's initial model identifies User, Society, Location, Resource, Booking and Permission as core entities, with Maintenance/Unavailability marked as a possible extension. The TypeScript definitions in the prototype specify locations, rooms, societies, users, bookings and notifications. A campus location groups rooms; each room has a capacity, type, facilities and status. Societies contain a lead and membership information. A user has a role (student, in-charge or admin) and may be associated with a society. A booking records its society, activity type, location, room, date, time range, permission type, activity-specific details, submitter, review information and status. The prototype stores review fields on the booking object rather than in a separate Permission record. Notifications can be associated with a booking and addressed to a role or to all users.
+
+Figure~\ref{fig:er} shows the supplied entity-relationship diagram, and Figure~\ref{fig:class} shows the supplied class diagram. These are design artifacts from the documentation folder; the running prototype persists equivalent demo objects as JSON in browser storage rather than using a relational database.
+
+\clearpage
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.42\textheight,keepaspectratio]{er_diagram.jpeg}
+    \caption{Entity-relationship diagram supplied in the project documentation.}
+    \label{fig:er}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.42\textheight,keepaspectratio]{class_diagram.png}
+    \caption{Class diagram supplied in the project documentation.}
+    \label{fig:class}
+\end{figure}
+
+\subsection{Project Schedule}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.99\textwidth,height=0.46\textheight,keepaspectratio]{gantt_chart_final.png}
+    \caption{Project Gantt chart supplied in the repository documentation.}
+    \label{fig:gantt}
+\end{figure}
+
+\subsection{Repository Structure}
+
+The repository separates the Vite application under \texttt{code/}, diagrams and supporting material under \texttt{docs/}, and project journals under \texttt{journals/}. The application source further separates pages, shared components, design-focused views, context, data, service logic and type definitions. The final-report directory currently contains a TODO marker, so this report is prepared from the available source, README and project artifacts.
+
+\clearpage
+
+% ================= IMPLEMENTATION =================
+
+\section{Implementation}
+
+\subsection{Campus and Room Discovery}
+
+The application provides location and room listings, room availability views and administrative room management. Room records include capacity, category, facilities, floor where applicable, and availability state. Users can move from the availability view into the booking flow with room and schedule details preselected.
+
+\subsection{Booking Request Workflow}
+
+The booking page uses a guided, eight-step flow. It collects activity type, society, location, room, date and time, permission type, and relevant activity details. The supported activity types are Society Preparation, Workshop / Session, and Event. Context-specific fields cover matters such as purpose, expected attendance, speaker or coordinator, equipment and setup requirements.
+
+The activity diagram in Figure~\ref{fig:activity} depicts the supplied workflow. The use-case diagram (Figure~\ref{fig:usecase}) summarizes the actors and functions represented in the project design.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.52\textheight,keepaspectratio]{activity_diagram.jpeg}
+    \caption{Activity diagram supplied in the project documentation.}
+    \label{fig:activity}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.52\textheight,keepaspectratio]{use_case_diagram.png}
+    \caption{Use-case diagram supplied in the project documentation.}
+    \label{fig:usecase}
+\end{figure}
+
+\subsection{Availability and Conflict Checks}
+
+Before a request is submitted, the storage service checks other bookings for the same room and date. A conflict exists when the requested and existing time intervals overlap, using the half-open interval rule: the requested start is earlier than the existing end and the requested end is later than the existing start. Pending and approved bookings block a slot; rejected and cancelled records do not. Adjacent bookings that meet exactly at an endpoint are therefore allowed. The booking form also checks that the end time is later than the start time, prevents selecting a past date, and requires night permission for requests ending after 20:00.
+
+\subsection{Review and Role-Based Screens}
+
+The application has student, permission in-charge and administrator experiences. Students can submit requests, review their bookings and view notifications. In-charges can filter requests and approve or reject them with a reason or remarks. Administrators can add or update rooms and societies and view booking-related summaries. These roles are useful for demonstrating the workflow, but they are not security boundaries: the repository describes passwords as unverified demo access and stores the active persona in localStorage.
+
+The sequence and collaboration diagrams supplied by the team are included in Figures~\ref{fig:sequence} and~\ref{fig:collaboration}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.32\textheight,keepaspectratio]{sequence_diagram.png}
+    \caption{Sequence diagram supplied in the project documentation.}
+    \label{fig:sequence}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.32\textheight,keepaspectratio]{collaboration_diagram.png}
+    \caption{Collaboration diagram supplied in the project documentation.}
+    \label{fig:collaboration}
+\end{figure}
+
+\subsection{Notifications}
+
+Booking submission creates a notification for the in-charge role. Approvals, rejections and cancellations create notifications for the relevant student or broader audience. Notification read state is also persisted. Since persistence is local to the browser, this prototype does not deliver messages between different users' devices.
+
+\clearpage
+
+% ================= TESTING AND EVALUATION =================
+
+\section{Testing and Evaluation}
+
+\subsection{Testing Methodology}
+
+Testing for the current prototype is organized around the core user journey and the business rules implemented in the browser. The repository includes a Node-based smoke-check script. It creates an isolated in-memory localStorage substitute, loads application modules through Vite, and renders screens with a memory router. This setup keeps the checks independent of a user's browser profile and makes the booking state reproducible.
+
+The checks cover four areas. First, screen checks render the student dashboard, booking form, booking list, notifications, availability view, in-charge dashboard, admin dashboard and login view, and check for expected page content. Second, navigation and availability checks confirm that room, date and time selections are carried into booking links and that unavailable rooms are identified. Third, booking logic checks exercise an overlapping request, a back-to-back time boundary, and the release of a slot after rejection or cancellation. Fourth, lifecycle checks verify that new requests start as pending, approvals and rejection reasons are saved, notifications are generated, and notification read state is updated.
+
+The proposal identifies a wider validation plan: the complete booking workflow, access control, input validation, resource availability and overlapping periods, approval and rejection states, cancellations, and administrative operations. The existing smoke script directly exercises screen rendering, several availability and booking-boundary cases, approval/rejection/cancellation, and notification state. It therefore provides useful partial evidence against that plan, while access control remains demo navigation rather than verified security and backend integration cannot be tested because no server exists.
+
+The code README reports that all 32 smoke checks passed. This is repository-reported evidence and was not independently rerun while preparing this report. The checks are useful for validating rendering and core client-side rules, but they do not test a live backend, security, simultaneous users, database durability, browser-level usability or performance. A later evaluation should add endpoint and database integration checks, negative tests for invalid request data, permission-specific cases, multi-user conflict attempts, and a small pilot with requesters and permission in-charges. Those areas require a server-side implementation and measured test runs before conclusions about reliability or usability can be made.
+
+\subsection{Functional Results}
+
+\begin{table}[H]
+    \centering
+    \caption{Capabilities represented in the prototype and evidence available in the repository.}
+    \label{tab:results}
+    \small
+    \begin{tabularx}{\textwidth}{L{0.24\textwidth}L{0.17\textwidth}Y}
+        \toprule
+        Capability & Status & Evidence / scope\\
+        \midrule
+        Room availability and selection & Implemented & Availability screen and booking form; smoke checks cover availability links and unavailable rooms.\\
+        Booking submission & Implemented & Request records are created in localStorage with pending status.\\
+        Overlap detection & Implemented & Same-room, same-date time overlap check; adjacent intervals are allowed.\\
+        Permission review & Implemented & In-charge views support approval and rejection with remarks or a reason.\\
+        Notifications & Implemented & Local notification records are created for booking lifecycle events.\\
+        Room and society administration & Implemented & Admin interface supports adding and updating records.\\
+        Shared server-side persistence & Not implemented & Browser localStorage is used; records do not synchronize across devices.\\
+        Production authentication & Not implemented & Demo role switching is available; passwords are not verified.\\
+        \bottomrule
+    \end{tabularx}
+    \normalsize
+\end{table}
+
+
+\subsection{Detailed Test Cases}
+
+The following results are from the supplied retest workbook. Six cases were executed on 30 November 2026 in the recorded local test environment; all six passed. Evidence references are reproduced from the workbook.
+
+\begingroup
+\scriptsize
+\renewcommand{\arraystretch}{1.16}
+\setlength{\tabcolsep}{1.5pt}
+\begin{longtable}{L{0.07\textwidth}L{0.17\textwidth}L{0.13\textwidth}L{0.16\textwidth}L{0.16\textwidth}L{0.07\textwidth}L{0.15\textwidth}}
+\caption{Retest cases, outcomes and evidence for the campus booking system.}\label{tab:test-cases}\\
+\toprule
+\textbf{ID} & \textbf{Case details} & \textbf{Steps} & \textbf{Expected result} & \textbf{Actual result} & \textbf{Status / Priority} & \textbf{Evidence / Defect ID}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Case details} & \textbf{Steps} & \textbf{Expected result} & \textbf{Actual result} & \textbf{Status / Priority} & \textbf{Evidence / Defect ID}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{7}{r}{\textit{Continued on next page}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+CBS-BOOK-001 & \textbf{Booking Request; Positive.} Submit a valid future booking for approval. Student signed in; LT-101 available. Data: IEEE Student Branch; LT-101; 2026-12-15, 14:00--15:00; Workshop / Session. & Complete the booking form with the supplied society, room, date, time and activity; submit, then inspect My Bookings and the in-charge queue. & A Pending request appears in My Bookings and the in-charge queue; a reviewer notification is recorded. & One Pending request appeared in My Bookings and the in-charge queue. The database contained one reviewer notification. & Pass; High & Browser + database: student history, reviewer queue and matching reviewer notification.\\
+\midrule
+CBS-BOOK-002 & \textbf{Availability / Conflict Check; Negative.} Block an overlapping request. Existing LT-101 booking: 2026-12-15, 14:00--15:00. Attempt: 14:30--15:30. & Start another LT-101 booking for the same date; select 14:30--15:30 and continue. & A conflict is displayed, progress is blocked, and no second booking is created. & The time step displayed a conflict and blocked progress. The database still contained only the original booking for that date. & Pass; High & Browser + database: conflict warning and one existing booking.\\
+\midrule
+CBS-BOOK-003 & \textbf{Availability / Boundary; Boundary.} Allow an adjacent booking. Existing LT-101 booking: 2026-12-15, 14:00--15:00. Attempt: 15:00--16:00. & Start another LT-101 booking for the same date; select 15:00--16:00 and submit. & The adjacent time slot is accepted and the request is saved as Pending. & The 15:00 start was accepted next to the 14:00--15:00 booking. The adjacent request was stored as Pending. & Pass; Medium & Browser + database: 15:00--16:00 entry stored as Pending.\\
+\midrule
+CBS-BOOK-004 & \textbf{Booking Request Validation; Negative.} Enforce night permission. Data: LT-101; 2026-12-16, 20:00--21:00; Morning Permission selected. & Begin the booking with the supplied time and Morning Permission; attempt to continue. & The wizard requires Night Permission and does not save the invalid request. & The wizard required Night Permission, blocked progress, and wrote no request for 16 December. & Pass; High & Browser + database: Night Permission warning and zero requests.\\
+\midrule
+CBS-PERM-005 & \textbf{In-charge Review; Positive.} Review a pending request. Data: LT-101; 2026-12-17, 14:00--15:00; reason: Room reserved for an academic activity. & Open the pending request as in-charge, reject it with the supplied reason, then check the student notification and room availability. & Rejection reason is retained, the student is notified, and the time slot becomes available again. & Reviewer rejected the request. The exact reason persisted, the student saw the notification, and the 14:00 slot became reservable again. & Pass; High & Browser + database: reason, student notification and reopened 14:00 slot.\\
+\midrule
+CBS-ROOM-006 & \textbf{Room Availability; Negative.} Prevent booking an unavailable room. Precondition: admin marks LT-101 unavailable. & Disable LT-101 as admin; open availability and the booking wizard; inspect reservation links and room selection. & Availability shows the room as unavailable; reservation links and room selection are disabled. & The admin disabled LT-101. Availability showed the room as unavailable and hid reservation links. The booking wizard disabled room selection. & Pass; Medium & Browser: after LT-101 was disabled, availability links disappeared and the room control was disabled.\\
+\end{longtable}
+\endgroup
+
+\subsection{Quantitative Metrics}
+
+No measured performance, pilot sample or user-study results are included in the repository materials reviewed for this report. Consequently, this report does not claim booking throughput, response-time targets, user satisfaction scores or measured conflict-reduction rates. The supplied smoke-check result is functional evidence only and does not substitute for deployment, usability or load evaluation.
+
+\subsection{Analysis}
+
+The prototype demonstrates the central request-to-decision loop and guards against common scheduling mistakes at the client side. Its local overlap rule is simple to understand and deterministic. Browser-local storage makes the demonstration easy to run without service configuration, but it also limits the system to one browser's data and means the rules can be bypassed by modifying client state. Production use would require server-side validation, identity and authorization controls, durable shared storage, and transactional conflict handling for concurrent requests.
+
+\clearpage
+
+% ================= DEPLOYMENT =================
+
+\section{Deployment}
+
+The repository documents a local development setup using Node.js 22.12 or newer and npm. From the \texttt{code/} directory, \texttt{npm ci} installs the locked dependencies, and \texttt{npm run dev} starts the Vite development server. The developer can then open the local address printed in the terminal. The server should remain running while the prototype is in use; stopping it ends the local session. The app's demonstration records are held by the browser, so opening the application in another browser or device does not share bookings or notifications.
+
+For a production build, \texttt{npm run build} runs the TypeScript build and Vite bundler and writes static files to \texttt{code/dist/}. The repository contains this generated directory and specifies a GitHub Pages homepage in package metadata. Static hosting must serve the built files from the configured base path and return the application's entry page for client-side routes. The available repository materials do not confirm a successful publish workflow or an accessible live site, so this report does not provide a deployment URL or describe the application as production hosted.
+
+Before a real deployment, the project needs a server-side API, durable shared storage, verified identity, authorization checks on every protected operation, and conflict-safe writes so simultaneous requests cannot reserve the same room and time. Hosting configuration should then document environment-specific values, build and publish steps, route fallback behavior, and a post-deployment smoke check. These steps are necessary to turn the current single-browser demonstration into a service usable by multiple campus groups.
+
+\clearpage
+
+% ================= COMPARISON =================
+
+\section{Comparison with the Proposal}
+
+The project artifacts describe a broader campus booking and permission workflow. The implementation present in the repository delivers a demonstrable frontend covering its core user journey. Table~\ref{tab:scope} summarizes the evidenced scope.
+
+\begin{table}[H]
+    \centering
+    \caption{Designed workflow compared with current implementation evidence.}
+    \label{tab:scope}
+    \small
+    \begin{tabularx}{\textwidth}{L{0.20\textwidth}L{0.27\textwidth}Y}
+        \toprule
+        Area & Intended capability & Current prototype\\
+        \midrule
+        Room booking & Request a campus space for a society activity & Multi-step request form with activity types and detail fields\\
+        Availability & Avoid conflicting time allocations & Client-side conflict check for room, date and overlapping intervals\\
+        Permissions & In-charge decision based on request details and reason & Pending, approved, rejected and cancelled states in local demo data\\
+        Permission timing & Morning/night categories; timing rules to be finalized & Prototype requires night permission when an activity ends after 20:00; campus policy still needs confirmation\\
+        Administration & Maintain campus room and society information & Admin screens backed by localStorage\\
+        Notifications & Inform participants about request outcomes & Notification entries within the same browser demo\\
+        Backend and shared data & Central service and durable records & Not present in the current code; represented only as a potential extension\\
+        Authentication & Verified identity and protected roles & Demo personas and client-side role-based navigation only\\
+        Proposed implementation stack & React, Node.js/Express, PostgreSQL and JWT & React/TypeScript/Vite frontend; no API, PostgreSQL database or JWT implementation in the current prototype\\
+        \bottomrule
+    \end{tabularx}
+    \normalsize
+\end{table}
+
+% ================= CHALLENGES =================
+
+\section{Challenges and Lessons Learned}
+
+\begin{itemize}
+    \item \textbf{Capturing varied activities:} Society preparation, workshops and events need different information. Activity-specific types and form sections allow each request to collect relevant details.
+    \item \textbf{Preventing schedule conflicts:} Comparing time intervals, rather than only exact start times, catches partial overlaps while allowing back-to-back reservations.
+    \item \textbf{Communicating request state:} Explicit booking statuses, review remarks and notifications make the demo lifecycle easier to follow.
+    \item \textbf{Separating prototype behavior from production guarantees:} A polished interface can demonstrate a workflow, but authorization, concurrent updates and cross-user consistency require server-side services.
+\end{itemize}
+
+\clearpage
+
+% ================= CONCLUSION =================
+
+\section{Conclusion and Future Work}
+
+The Campus Resource and Booking Management System prototype brings campus room discovery, booking requests, availability checks and permission review into one web interface. Its React and TypeScript implementation demonstrates student, in-charge and administrative workflows, stores demo records in localStorage and includes a smoke-check script for important screens and booking logic. The project documentation also supplies a complete set of eight design diagrams, all included with this report.
+
+The next development steps should focus on moving validation and persistence to a shared backend, implementing secure authentication and role authorization, and defining a durable database schema. The proposal originally anticipated React with Node.js/Express, PostgreSQL and JWT authentication; the current implementation has retained the React direction but does not yet include those backend components. Further work can add conflict-safe concurrent booking transactions, a real notification channel, deployment verification, accessibility and usability evaluation, and measured performance testing. A pilot with students and permission in-charges would help validate the workflow against actual campus practices and test whether the recorded reason and decision process provide enough information.
+
+% ================= ACKNOWLEDGEMENTS =================
+
+\section*{Acknowledgements}
+
+We thank Dr. Jeelani Asif for his supervision and guidance throughout UCS503P.
+
+% ================= REFERENCES =================
+
+\section*{References}
+
+\begingroup
+\sloppy
+\Urlmuskip=0mu plus 2mu\relax
+\begin{enumerate}[label={[\arabic*]}]
+    \item Campus Resource and Booking Management System repository, source code, README and project documentation. \url{https://github.com/akalrabe24-dot/ucs503p-202627odd-CampusBookingSystem}
+
+    \item React documentation. \url{https://react.dev/}
+
+    \item TypeScript documentation. \url{https://www.typescriptlang.org/docs/}
+
+    \item Vite documentation. \url{https://vite.dev/guide/}
+
+    \item React Router documentation. \url{https://reactrouter.com/}
+\end{enumerate}
+\endgroup
+
+\end{document}
