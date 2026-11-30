@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test:smoke": "node tests/portal-smoke.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:db": "node --test tests/postgres.test.mjs",
+    "test:unit": "node --test tests/backend.test.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -17,13 +19,15 @@
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.3"
   },
-    "devDependencies": {
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.5.6",
     "oxlint": "^1.81.0",
+    "playwright": "^1.65.1",
     "postcss": "^8.5.28",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",

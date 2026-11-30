@@ -1,3 +1,4 @@
+import { useMutation } from '../services/useMutation';
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
@@ -21,9 +22,10 @@ import { StatusBadge } from '../components/common/StatusBadge';
 import { Modal } from '../components/common/Modal';
 
 export const AdminDashboard: React.FC = () => {
+  const mutation = useMutation();
   const [rooms, setRooms] = useState<CampusRoom[]>(() => storageService.getRooms());
   const [societies, setSocieties] = useState<Society[]>(() => storageService.getSocieties());
-  const [locations] = useState(() => storageService.getLocations());
+  const [locations, setLocations] = useState(() => storageService.getLocations());
   const [bookings, setBookings] = useState(() => storageService.getBookings());
 
   const { pathname } = useLocation();
@@ -52,6 +54,7 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     const unsubscribe = subscribeToStorageChanges(() => {
+      setLocations(storageService.getLocations());
       setRooms(storageService.getRooms());
       setSocieties(storageService.getSocieties());
       setBookings(storageService.getBookings());
@@ -63,7 +66,7 @@ export const AdminDashboard: React.FC = () => {
   const handleOpenAddRoom = () => {
     setEditingRoom(null);
     setRoomName('');
-    setRoomLocationId('B Block');
+    setRoomLocationId(locations[0]?.id || '');
     setRoomCapacity(80);
     setRoomType('Classroom');
     setRoomFacilities('Projector, AC, Whiteboard');
@@ -82,39 +85,43 @@ export const AdminDashboard: React.FC = () => {
 
   const handleSaveRoom = (e: React.FormEvent) => {
     e.preventDefault();
-    const facilitiesArray = roomFacilities
-      .split(',')
-      .map((f) => f.trim())
-      .filter(Boolean);
+    return mutation.run(async () => {
+      const facilitiesArray = roomFacilities
+        .split(',')
+        .map((f) => f.trim())
+        .filter(Boolean);
 
-    if (editingRoom) {
-      const updated: CampusRoom = {
-        ...editingRoom,
-        name: roomName,
-        locationId: roomLocationId,
-        capacity: roomCapacity,
-        type: roomType,
-        facilities: facilitiesArray,
-      };
-      storageService.updateRoom(updated);
-    } else {
-      const newRoom: CampusRoom = {
-        id: `${roomLocationId}-${Date.now().toString().slice(-3)}`,
-        name: roomName,
-        locationId: roomLocationId,
-        capacity: roomCapacity,
-        type: roomType,
-        facilities: facilitiesArray,
-        status: 'Available',
-      };
-      storageService.addRoom(newRoom);
-    }
-    setShowRoomModal(false);
+      if (editingRoom) {
+        const updated: CampusRoom = {
+          ...editingRoom,
+          name: roomName,
+          locationId: roomLocationId,
+          capacity: roomCapacity,
+          type: roomType,
+          facilities: facilitiesArray,
+        };
+        await storageService.updateRoom(updated);
+      } else {
+        const newRoom: CampusRoom = {
+          id: `${roomLocationId}-${Date.now().toString().slice(-3)}`,
+          name: roomName,
+          locationId: roomLocationId,
+          capacity: roomCapacity,
+          type: roomType,
+          facilities: facilitiesArray,
+          status: 'Available',
+        };
+        await storageService.addRoom(newRoom);
+      }
+      setShowRoomModal(false);
+    });
   };
 
   const handleToggleRoomStatus = (room: CampusRoom) => {
-    const newStatus: RoomStatus = room.status === 'Unavailable' ? 'Available' : 'Unavailable';
-    storageService.updateRoom({ ...room, status: newStatus });
+    return mutation.run(async () => {
+      const newStatus: RoomStatus = room.status === 'Unavailable' ? 'Available' : 'Unavailable';
+      await storageService.updateRoom({ ...room, status: newStatus });
+    });
   };
 
   // Society actions
@@ -142,31 +149,33 @@ export const AdminDashboard: React.FC = () => {
 
   const handleSaveSociety = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingSociety) {
-      const updated: Society = {
-        ...editingSociety,
-        name: socName,
-        code: socCode.toUpperCase(),
-        category: socCategory,
-        leadName: socLead,
-        leadEmail: socLeadEmail,
-        memberCount: socMembers,
-      };
-      storageService.updateSociety(updated);
-    } else {
-      const newSoc: Society = {
-        id: `soc-${socCode.toLowerCase()}-${Date.now().toString().slice(-3)}`,
-        name: socName,
-        code: socCode.toUpperCase(),
-        category: socCategory,
-        leadName: socLead,
-        leadEmail: socLeadEmail,
-        memberCount: socMembers,
-        description: 'Active campus society.',
-      };
-      storageService.addSociety(newSoc);
-    }
-    setShowSocietyModal(false);
+    return mutation.run(async () => {
+      if (editingSociety) {
+        const updated: Society = {
+          ...editingSociety,
+          name: socName,
+          code: socCode.toUpperCase(),
+          category: socCategory,
+          leadName: socLead,
+          leadEmail: socLeadEmail,
+          memberCount: socMembers,
+        };
+        await storageService.updateSociety(updated);
+      } else {
+        const newSoc: Society = {
+          id: `soc-${socCode.toLowerCase()}-${Date.now().toString().slice(-3)}`,
+          name: socName,
+          code: socCode.toUpperCase(),
+          category: socCategory,
+          leadName: socLead,
+          leadEmail: socLeadEmail,
+          memberCount: socMembers,
+          description: 'Active campus society.',
+        };
+        await storageService.addSociety(newSoc);
+      }
+      setShowSocietyModal(false);
+    });
   };
 
   return (
@@ -353,7 +362,7 @@ export const AdminDashboard: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleToggleRoomStatus(room)}
+                          disabled={mutation.busy} onClick={() => handleToggleRoomStatus(room)}
                           className={`p-1.5 rounded-lg transition-colors ${
                             room.status === 'Unavailable'
                               ? 'text-emerald-600 hover:bg-emerald-50'
@@ -532,7 +541,7 @@ export const AdminDashboard: React.FC = () => {
               Cancel
             </button>
             <button
-              type="submit"
+              type="submit" disabled={mutation.busy}
               className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
             >
               {editingRoom ? 'Save Changes' : 'Add Room'}
@@ -649,7 +658,7 @@ export const AdminDashboard: React.FC = () => {
               Cancel
             </button>
             <button
-              type="submit"
+              type="submit" disabled={mutation.busy}
               className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
             >
               {editingSociety ? 'Save Changes' : 'Register Society'}

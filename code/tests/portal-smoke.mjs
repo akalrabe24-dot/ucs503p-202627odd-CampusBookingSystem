@@ -1,77 +1,101 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'vite';
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { once } from 'node:events';
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright';
 
-// Isolated storage: these checks never read or change the browser's demo data.
-const data = new Map();
-globalThis.localStorage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key), clear: () => data.clear() };
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
-const h = React.createElement;
-let assertions = 0;
-const check = (condition, message) => { assert.ok(condition, message); assertions++; };
+const origin = 'http://127.0.0.1:4181';
+const app = origin + '/ucs503p-202627odd-CampusBookingSystem/';
+const endpoint = 'https://campus-test.example';
+const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '4181', '--strictPort'], {
+  env: { ...process.env, VITE_SUPABASE_URL: endpoint, VITE_SUPABASE_ANON_KEY: 'test-public-key' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+let browser;
 try {
-  const { AuthProvider } = await server.ssrLoadModule('/src/context/AuthContext.tsx');
-  const { PortalLayout } = await server.ssrLoadModule('/src/design/PortalLayout.tsx');
-  const { storageService: storage } = await server.ssrLoadModule('/src/services/storageService.ts');
-  const { DEMO_USERS } = await server.ssrLoadModule('/src/data/mockData.ts');
-  const screens = [
-    ['/student/dashboard', '/src/design/CampusOverview.tsx', 'CampusOverview', 'Room for'],
-    ['/student/book', '/src/pages/BookResourcePage.tsx', 'BookResourcePage', 'What brings you together?'],
-    ['/student/bookings', '/src/pages/MyBookingsPage.tsx', 'MyBookingsPage', 'My Bookings'],
-    ['/student/notifications', '/src/pages/NotificationsPage.tsx', 'NotificationsPage', 'The latest updates.'],
-    ['/availability', '/src/design/SpaceAvailability.tsx', 'SpaceAvailability', 'Find your'],
-    ['/incharge/dashboard', '/src/pages/InChargeDashboard.tsx', 'InChargeDashboard', 'Ready for review.'],
-    ['/admin/dashboard', '/src/pages/AdminDashboard.tsx', 'AdminDashboard', 'Campus, in order.'],
-    ['/login', '/src/design/SignIn.tsx', 'SignIn', 'Welcome back.'],
-  ];
-  const render = (component, path, role = 'student', props = {}) => {
-    data.set('campus_portal_auth_user', JSON.stringify(DEMO_USERS.find(user => user.role === role)));
-    return renderToStaticMarkup(h(MemoryRouter, { initialEntries: [path] }, h(AuthProvider, null,
-      h(Routes, null, h(Route, { element: h(PortalLayout) }, h(Route, { path: '*', element: h(component, props) }))))));
-  };
-  for (const [route, module, name, expected] of screens) {
-    const component = (await server.ssrLoadModule(module))[name];
-    const role = route.startsWith('/admin') ? 'admin' : route.startsWith('/incharge') ? 'incharge' : 'student';
-    const markup = render(component, route, role);
-    check(markup.includes(expected), `Screen failed to render: ${route}`);
-    check(!markup.includes('undefined'), `Undefined visible value: ${route}`);
+  for (let attempt = 0; ; attempt++) {
+    if (attempt === 80 || vite.exitCode !== null) throw new Error('Vite did not start');
+    if ((await fetch(app).catch(() => null))?.ok) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
   }
-  const { SpaceAvailability } = await server.ssrLoadModule('/src/design/SpaceAvailability.tsx');
-  const markup = render(SpaceAvailability, '/availability?location=LP');
-  const plazaRoom = storage.getRooms().find(room => room.locationId === 'LP');
-  check(markup.includes(`room=${encodeURIComponent(plazaRoom.id)}`), 'Selected location must carry its room into booking links');
-  check(markup.includes('start=08%3A00') && markup.includes('end=09%3A00'), 'Hourly booking links must carry both endpoints');
-  check(markup.includes('Night permission required'), 'Late slots must show the night-permission rule');
-
-  const { AdminDashboard } = await server.ssrLoadModule('/src/pages/AdminDashboard.tsx');
-  check(render(AdminDashboard, '/admin/societies', 'admin').includes('Register Society'), 'Societies route must select societies tab');
-  check(render(AdminDashboard, '/admin/rooms', 'admin').includes('Add Campus Room'), 'Rooms route must select rooms tab');
-
-  const sample = storage.getBookings()[0];
-  const created = storage.addBooking({ ...sample, id: undefined, date: '2099-10-14', startTime: '14:00', endTime: '15:00', submittedBy: DEMO_USERS[0].id });
-  check(created.status === 'Pending', 'New bookings must await approval');
-  check(!storage.checkRoomAvailability(created.roomId, created.date, '14:30', '15:30').available, 'Overlapping pending reservation must block the slot');
-  check(storage.checkRoomAvailability(created.roomId, created.date, '15:00', '16:00').available, 'Adjacent reservation must remain available');
-  storage.updateBookingStatus(created.id, 'Approved', { reviewerName: 'Test reviewer' });
-  check(storage.getBookingById(created.id).status === 'Approved', 'Approval must persist');
-  storage.updateBookingStatus(created.id, 'Rejected', { rejectionReason: 'Test reason' });
-  check(storage.getBookingById(created.id).rejectionReason === 'Test reason', 'Rejection reason must persist');
-  check(storage.checkRoomAvailability(created.roomId, created.date, '14:00', '15:00').available, 'Rejected reservation must release its slot');
-  storage.updateBookingStatus(created.id, 'Cancelled');
-  check(storage.checkRoomAvailability(created.roomId, created.date, '14:00', '15:00').available, 'Cancelled reservation must release its slot');
-  const notices = storage.getNotifications();
-  check(notices.some(notice => notice.bookingId === created.id), 'Booking actions must generate notifications');
-  storage.markNotificationAsRead(notices[0].id);
-  check(storage.getNotifications()[0].read, 'Notification read state must persist');
-
-  storage.updateRoom({ ...plazaRoom, status: 'Unavailable' });
-  const unavailable = render(SpaceAvailability, '/availability?location=LP');
-  check(unavailable.includes('Room unavailable'), 'Unavailable room must be visibly identified');
-  check(!unavailable.includes('class="slot-action"'), 'Unavailable room must not offer reservation links');
-  console.log(`Passed ${assertions} render and booking-logic checks. These do not replace browser visual or interaction testing.`);
+  browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});
+  for (const [role, viewport] of [['student', {width: 1280, height: 800}], ['incharge', {width: 390, height: 844}], ['admin', {width: 1280, height: 800}]]) {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    let refreshed = 0;
+    await page.route(endpoint + '/**', async route => {
+      const path = new URL(route.request().url());
+      const json = route.request().postDataJSON();
+      const reply = (status, data) => route.fulfill({ status, json: data, headers: { 'Access-Control-Allow-Origin': '*' } });
+      if (path.pathname.endsWith('/token')) {
+        if (path.searchParams.get('grant_type') === 'refresh_token') refreshed++;
+        else if (json.password !== 'valid-fixture-password') return reply(400, { msg: 'Invalid login credentials' });
+        return reply(200, { access_token: 'mock-token', refresh_token: 'mock-refresh', expires_at: Math.ceil(Date.now() / 1000) + (refreshed ? 3600 : 15) });
+      }
+      if (path.pathname.endsWith('/logout')) return reply(200, {});
+      if (path.pathname.endsWith('/campus_bootstrap')) {
+        assert.equal(route.request().headers().authorization, 'Bearer mock-token');
+        return reply(200, {
+          user: { id: role, name: 'Campus Fixture', email: role + '@example.test', role },
+          locations: [{ id: 'LT', name: 'Lecture Theatres', category: 'Lecture Complex', description: '', totalRooms: 1 }],
+          rooms: [{ id: 'LT-101', name: 'Lecture Room', locationId: 'LT', capacity: 30, type: 'Classroom', facilities: [], status: 'Available' }],
+          societies: [{ id: 'soc-ieee', name: 'IEEE', code: 'IEEE', category: 'Technical', memberCount: 5 }],
+          bookings: [], notifications: [], profiles: [],
+        });
+      }
+      return reply(404, { message: 'Unexpected test endpoint' });
+    });
+    await page.goto(app + '#/admin/dashboard');
+    await page.waitForURL('**/#/login');
+    await page.getByLabel('Email').fill(role + '@example.test');
+    await page.getByLabel('Password').fill('wrong-fixture-password');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: 'Invalid login credentials' }).waitFor();
+    await page.getByLabel('Password').fill('valid-fixture-password');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL(`**/#/${role}/dashboard`);
+    assert.equal(refreshed, 1);
+    if (role === 'student') {
+      await page.goto(app + '#/incharge/pending');
+      await page.waitForURL('**/#/student/dashboard');
+      await page.goto(app + '#/admin/accounts');
+      await page.waitForURL('**/#/student/dashboard');
+      await page.goto(app + '#/availability?location=LT');
+      await page.getByRole('heading', { name: 'Lecture Room' }).waitFor();
+      await page.getByRole('link', {name: 'Book this room'}).click();
+      await page.getByRole('heading', {name: 'What brings you together?'}).waitFor();
+      assert.match(page.url(), /room=LT-101/);
+    }
+    if (role === 'admin') {
+      await page.goto(app + '#/admin/accounts');
+      await page.getByRole('heading', { name: 'Accounts' }).waitFor();
+      await page.goto(app + '#/admin/locations');
+      await page.getByRole('heading', { name: 'Locations' }).waitFor();
+    }
+    await page.goto(app + '#/availability');
+    await page.getByRole('heading', { name: 'Lecture Room' }).waitFor();
+    await page.reload();
+    await page.getByRole('heading', { name: 'Lecture Room' }).waitFor();
+    if (role === 'incharge') {
+      await page.getByRole('button', { name: 'Toggle navigation' }).click();
+      await page.getByRole('link', { name: /Pending requests/ }).click();
+      await page.getByRole('heading', { name: 'Ready for review.' }).waitFor();
+    }
+    await page.getByRole('button', { name: /Campus Fixture/ }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.waitForURL('**/#/login');
+    await page.goto(app + '#/availability');
+    await page.waitForURL('**/#/login');
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log(`Passed ${role} browser flow at ${viewport.width}×${viewport.height} (mocked Supabase)`);
+  }
 } finally {
-  await server.close();
-  delete globalThis.localStorage;
+  await browser?.close();
+  if (vite.exitCode === null) {
+    const exited = once(vite, 'exit');
+    vite.kill();
+    await exited;
+  }
 }
