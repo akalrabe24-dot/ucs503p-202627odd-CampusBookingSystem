@@ -1,4 +1,4 @@
-#Week 1 — Project PPT
+# Week 1 — Project PPT
 
 Worked on the proposed solution and major features of the system. I helped explain how the system can manage campus resources, bookings and permissions. I also reviewed the PPT content and helped improve its overall flow.
 
