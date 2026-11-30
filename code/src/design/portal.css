@@ -124,3 +124,22 @@
 @media(max-width:760px) { .space-selectors { grid-template-columns: 1fr; gap: 21px; } .venue-summary { align-items: start; padding: 30px 0; gap: 25px; } .venue-summary > div { min-width: 100%; } .venue-summary dl { gap: 35px; width: 100%; } .schedule-section .section-heading { align-items: start; flex-direction: column; gap: 15px; } .schedule-section h2 { font-size: 28px; } .schedule-grid { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; } .schedule-row { grid-template-columns: 130px 1fr auto; min-height: 65px; gap: 10px; } .slot-description { display: block; font-size: 12px; } .slot-action { font-size: 14px; gap: 8px; } .booking-workspace { display: block; } .booking-workspace > div:first-child { margin-bottom: 30px; } .wizard-progress ol { display: none; } .wizard-mobile-progress { display: block; font-size: 12px; letter-spacing: .07em; padding: 3px 0 17px; } .booking-workspace .wizard-progress { border-bottom: 1px solid var(--rule); } .wizard-body { border-top: 0; padding-top: 10px; } .activity-selection > h2 { font-size: 31px; } .activity-option { gap: 18px; padding: 23px 15px; } .activity-number { font-size: 24px; } .activity-description > strong { font-size: 23px; } .activity-description > span { font-size: 14px; } .signin-page { grid-template-columns: 1fr; } .signin-story { padding: 30px 7%; } .signin-title { padding-top: 35px; } .signin-title h1 { font-size: 53px; margin-bottom: 10px; } .signin-title h1 br:nth-of-type(2) { display: none; } .signin-image, .signin-caption { display: none; } .signin-form-side { padding: 45px 7%; } .signin-form-wrap > h2 { font-size: 43px; } .dialog-heading, .dialog-body { padding: 22px; } .dialog-heading h2 { font-size: 27px; } .ledger-stat span { font-size: 12px; } .requests-table th, .requests-table td > span:not(.status-label), .requests-table .status-label { font-size: 12px; } .requests-table td strong { font-size: 14px; } .campus-figure figcaption { flex-direction: column; gap: 4px; } .overview-kicker > span { font-size: 12px; } .overview-kicker { align-items: start; } .overview-kicker > span { max-width: 90px; text-align: right; } .society-note span { font-size: 12px; } .requests-table .status-dot { display: none; } }
 @media(max-width:410px) { .requests-table-wrap { overflow-x: auto; } .requests-table { min-width: 365px; } .schedule-row { grid-template-columns: 130px 1fr; } .slot-description { display: none; } .masthead-controls { gap: 12px; } .lead-copy h1 { font-size: 59px; } }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.project-docs { max-width: 1220px; padding-top: clamp(45px, 8vw, 108px); }
+.project-docs-intro { max-width: 780px; margin-bottom: clamp(40px, 7vw, 80px); }
+.project-docs-intro h1 { margin: 15px 0 24px; font: clamp(42px, 7vw, 88px)/.99 var(--serif); letter-spacing: -.055em; overflow-wrap: anywhere; }
+.project-docs-intro h1 em { color: var(--accent); }
+.project-docs-intro > p:last-child { max-width: 58ch; color: var(--muted); line-height: 1.7; }
+.project-docs-section-title { margin: 0 0 18px; font: 29px/1.2 var(--serif); }
+.project-docs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; border-block: 1px solid var(--ink); list-style: none; }
+.project-docs-grid li { display: flex; flex-direction: column; align-items: flex-start; padding: 25px clamp(16px, 3vw, 32px); gap: 11px; }
+.project-docs-grid li:first-child { padding-left: 0; }
+.project-docs-grid li + li { border-left: 1px solid var(--rule); }
+.project-docs-grid li > svg { color: var(--accent); }
+.project-docs-grid h3 { margin: 0; font: 24px/1.2 var(--serif); }
+.project-docs-grid p { margin: 0; color: var(--muted); font-size: 14px; }
+.project-docs-grid a { display: inline-flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 9px; }
+@media (max-width: 680px) {
+  .project-docs-grid { grid-template-columns: 1fr; }
+  .project-docs-grid li { padding-inline: 0; }
+  .project-docs-grid li + li { border-left: 0; border-top: 1px solid var(--rule); }
+}

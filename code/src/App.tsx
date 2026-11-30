@@ -1,6 +1,7 @@
 import { HashRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalLayout } from './design/PortalLayout';
+import { ProjectDocumentation } from './design/ProjectDocumentation';
 import { ServiceSignIn } from './design/ServiceSignIn';
 import { CampusOverview } from './design/CampusOverview';
 import { BookResourcePage } from './pages/BookResourcePage';
@@ -29,6 +30,7 @@ function RequireRole({ roles }: { roles?: UserRole[] }) {
 
 export function App() {
   return <AuthProvider><HashRouter><Routes>
+    <Route path="/documentation" element={<ProjectDocumentation />} />
     <Route path="/login" element={<ServiceSignIn />} />
     <Route element={<RequireRole />}>
       <Route element={<PortalLayout />}>

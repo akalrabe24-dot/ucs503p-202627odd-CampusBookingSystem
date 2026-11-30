@@ -32,5 +32,5 @@ export const ServiceSignIn = () => {
     <label htmlFor="password">Password</label><input id="password" type="password" required minLength={register ? 8 : undefined} value={password} onChange={e => setPassword(e.target.value)} autoComplete={register ? 'new-password' : 'current-password'} />
     {(error || auth.error) && <p role="alert">{error || auth.error}</p>}{message && <p role="status">{message}</p>}
     <button className="button-primary" type="submit" disabled={busy || !backend}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
-    </form><button className="underlined-link" onClick={() => { setRegister(!register); setError(''); setMessage(''); }}>{register ? 'Already registered? Sign in' : 'New here? Create an account'}</button><p className="signin-footnote">Staff permissions are assigned by the campus administrator.</p></div></section></main>;
+    </form><button className="underlined-link" onClick={() => { setRegister(!register); setError(''); setMessage(''); }}>{register ? 'Already registered? Sign in' : 'New here? Create an account'}</button><p className="signin-footnote">Staff permissions are assigned by the campus administrator.</p><Link to="/documentation" className="underlined-link">Project documentation</Link></div></section></main>;
 };

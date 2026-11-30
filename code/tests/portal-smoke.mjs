@@ -56,6 +56,16 @@ try {
     });
     await page.goto(app + '#/admin/dashboard');
     await page.waitForURL('**/#/login');
+    await page.getByRole('link', { name: 'Project documentation' }).click();
+    await page.waitForURL('**/#/documentation');
+    await page.getByRole('heading', { name: 'Project documentation.' }).waitFor();
+    assert.match(await page.getByRole('link', { name: 'Read report' }).getAttribute('href'), /Campus_Booking_System_Final\.pdf$/);
+    assert.match(await page.getByRole('link', { name: 'Browse diagrams' }).getAttribute('href'), /Diagrams_CampusBookingSystem$/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await page.reload();
+    await page.getByRole('heading', { name: 'Project documentation.' }).waitFor();
+    await page.getByRole('link', { name: 'Open booking portal' }).click();
+    await page.waitForURL('**/#/login');
     await page.getByLabel('Email').fill(role + '@example.test');
     await page.getByLabel('Password').fill('wrong-fixture-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
