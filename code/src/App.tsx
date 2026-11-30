@@ -2,6 +2,7 @@ import { HashRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PortalLayout } from './design/PortalLayout';
 import { ServiceSignIn } from './design/ServiceSignIn';
+import { CoordinatorAccessPage } from './pages/CoordinatorAccessPage';
 import { CampusOverview } from './design/CampusOverview';
 import { BookResourcePage } from './pages/BookResourcePage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
@@ -15,7 +16,9 @@ import type { UserRole } from './types';
 function Home() {
   const { user, loading, isAuthenticated } = useAuth();
   if (loading) return <p role="status">Loading your account…</p>;
-  return <Navigate to={isAuthenticated ? `/${user.role}/dashboard` : '/login'} replace />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (user.role === 'student' && user.requestedLocationIds?.length) return <Navigate to="/coordinator/access" replace />;
+  return <Navigate to={`/${user.role}/dashboard`} replace />;
 }
 
 function RequireRole({ roles }: { roles?: UserRole[] }) {
@@ -32,6 +35,9 @@ export function App() {
     <Route element={<RequireRole />}>
       <Route element={<PortalLayout />}>
         <Route path="/availability" element={<SpaceAvailability />} />
+        <Route element={<RequireRole roles={['student', 'incharge']} />}>
+          <Route path="/coordinator/access" element={<CoordinatorAccessPage />} />
+        </Route>
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/student/notifications" element={<Navigate to="/notifications" replace />} />
         <Route element={<RequireRole roles={['student']} />}>
